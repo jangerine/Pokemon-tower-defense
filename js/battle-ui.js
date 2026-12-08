@@ -132,7 +132,7 @@
         case 'place': Sound.play('place'); break; case 'upgrade': Sound.play('upgrade'); break; case 'sell': Sound.play('sell'); break; case 'coin': Sound.play('coin'); break; case 'special': Sound.play('special'); break;
         case 'leak': Sound.play('leak'); { const w = $('#stageWrap'); w.classList.add('hurt'); setTimeout(function () { w.classList.remove('hurt'); }, 220); } break;
         case 'wave': Sound.play('wave'); banner(e.boss ? 'FINAL WAVE ' + e.w : 'WAVE ' + e.w, e.boss ? 'boss' : ''); break;
-        case 'boss': Sound.play('boss'); banner('보스 ' + e.name + ' 출현!', 'boss'); break;
+        case 'boss': Sound.play('boss'); banner('관장 ' + PTD.STAGES[B.stageId - 1].leader + '의 ' + e.name + ' 등장!', 'boss'); break;
         case 'lives': UI.toast('든든한 몸! 생명력 +' + e.n); break;
         case 'bonus': UI.toast('빠른 호출 보너스 +' + e.n + ' 코인'); break;
         case 'seen': { const d = Save.data.dex; if (!d[e.id]) { d[e.id] = 'seen'; Save.commit(); const n = (PTD.dexList().filter(function (x) { return x.id === e.id; })[0] || {}).name; if (n) UI.toast('도감 등록: ' + n); } } break;
@@ -148,7 +148,7 @@
     const st = PTD.STAGES[B.stageId - 1], r = Game.finishBattle(st, b), next = PTD.STAGES[B.stageId];
     const rew = [ico('coin') + ' 코인 +' + fmt(r.coins)]; if (r.tickets) rew.push(ico('ticket') + ' 뽑기권 +' + r.tickets); if (r.gems) rew.push(ico('gem') + ' 보석 +' + r.gems);
     UI.modal('<h2 class="res-title ' + (r.won ? 'win' : 'lose') + '">' + (r.won ? 'STAGE CLEAR!' : '패배...') + '</h2>' + (r.won ? '<div class="stars c">' + stars(r.stars) + '</div>' : '<p class="mut">WAVE ' + b.wave + '/' + b.totalWaves + '에서 쓰러졌다</p>') +
-      '<div class="rewbox">' + rew.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div><p class="mut">처치 ' + b.stats.kills + '마리 · 보스 처치 ' + b.stats.bossKills + (r.won ? ' · 남은 생명력 ' + b.lives + '/' + b.maxLives : '') + (r.first ? '<br><b>첫 클리어 보너스 포함!</b>' : '') + '</p>' +
+      (r.badge ? '<div class="badgeget">' + spr('badge' + r.badge.n, 64) + '<b>' + esc(r.badge.name) + ' 획득!</b></div>' : '') + '<div class="rewbox">' + rew.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div><p class="mut">처치 ' + b.stats.kills + '마리 · 보스 처치 ' + b.stats.bossKills + (r.won ? ' · 남은 생명력 ' + b.lives + '/' + b.maxLives : '') + (r.first ? '<br><b>첫 클리어 보너스 포함!</b>' : '') + '</p>' +
       '<div class="btncol">' + (r.won && next ? '<button class="btn red" data-act="bnext">다음 스테이지</button>' : '') + '<button class="btn" data-act="bretry">다시 도전</button><button class="btn" data-act="bexit">스테이지 선택</button></div>', 'small center');
   }
   function showDefeat() {
