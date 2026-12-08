@@ -18,7 +18,7 @@
       },
       team: ['charmander', 'squirtle', 'bulbasaur'],
       dex: { charmander: 'own', squirtle: 'own', bulbasaur: 'own' },
-      stages: {}, badges: {}, pity: 0, pulls: 0, dexClaimed: {}, daily: '',
+      stages: {}, badges: {}, badgeClaimed: {}, story: { seen: {} }, pity: 0, pulls: 0, dexClaimed: {}, daily: '',
       settings: { sound: true, music: true, vol: 0.6, quality: 1, dmgText: true, speed: 1 },
       stats: { battles: 0, wins: 0, kills: 0 }
     };
@@ -54,6 +54,10 @@
     out.badges = {};
     if (raw.badges && typeof raw.badges === 'object') Object.keys(raw.badges).forEach(function (k) { if (raw.badges[k] && PTD.STAGES[Number(k) - 1]) out.badges[k] = true; });
     Object.keys(out.stages).forEach(function (k) { if (out.stages[k].cleared && PTD.STAGES[Number(k) - 1]) out.badges[k] = true; });
+    out.badgeClaimed = {};
+    if (raw.badgeClaimed && typeof raw.badgeClaimed === 'object') Object.keys(raw.badgeClaimed).forEach(function (k) { if (raw.badgeClaimed[k]) out.badgeClaimed[k] = true; });
+    out.story = { seen: {} };
+    if (raw.story && raw.story.seen && typeof raw.story.seen === 'object') Object.keys(raw.story.seen).forEach(function (k) { if (raw.story.seen[k]) out.story.seen[String(k).slice(0, 24)] = true; });
     out.pity = Math.floor(num(raw.pity, 0)); out.pulls = Math.floor(num(raw.pulls, 0));
     out.dexClaimed = (raw.dexClaimed && typeof raw.dexClaimed === 'object') ? raw.dexClaimed : {};
     out.daily = typeof raw.daily === 'string' ? raw.daily : '';
