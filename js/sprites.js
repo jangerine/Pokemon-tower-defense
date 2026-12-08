@@ -252,6 +252,8 @@
   D.badge7 = [['T', 10, 1.5, 5, 11, 15, 11, '#e84820'], ['E', 10, 12.6, 5.4, 5.4, '#e84820'], ['E', 10, 13.4, 2.8, 3.2, '#f8d030']];
   D.badge8 = [['E', 10, 10, 6.6, 6.6, '#48a048'], ['E', 10, 10, 4.2, 4.2, '#80d070'], ['R', 9, 4, 2, 12, '#2f7a2f'], ['R', 4, 9, 12, 2, '#2f7a2f']];
 
+  D.badge9 = [['E', 10, 10, 7, 7, '#f0c030'], ['E', 10, 10, 5, 5, '#fff0a0'], ['T', 10, 3, 7, 10, 13, 10, '#e84820'], ['T', 10, 17, 7, 10, 13, 10, '#4890e0'], ['E', 10, 10, 2, 2, W]];
+
   /* ---------- 렌더 ---------- */
   function setPx(px, x, y, c) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < N && y < N) px[y * N + x] = c; }
   function draw(px, op, mirror) {
@@ -289,15 +291,16 @@
     return out;
   }
 
+  function genOps(id) { const sp = PTD.SPRITE_SPECS && PTD.SPRITE_SPECS[id]; return sp && PTD.SpriteGen ? PTD.SpriteGen.make(sp) : null; }
   const cache = {}, flashCache = {}, silCache = {};
   function mk() { const c = document.createElement('canvas'); c.width = N; c.height = N; return c; }
   const Sprites = PTD.Sprites = {
     N: N,
     ids: function () { return Object.keys(D); },
-    has: function (id) { return !!D[id]; },
+    has: function (id) { return !!(D[id] || (PTD.SPRITE_SPECS && PTD.SPRITE_SPECS[id])); },
     get: function (id) {
       if (cache[id]) return cache[id];
-      const c = mk(), x = c.getContext('2d'), px = build(D[id] || D.rattata);
+      const c = mk(), x = c.getContext('2d'), px = build(D[id] || genOps(id) || D.rattata);
       for (let i = 0; i < px.length; i++) if (px[i]) { x.fillStyle = px[i]; x.fillRect(i % N, (i / N) | 0, 1, 1); }
       return (cache[id] = c);
     },
