@@ -67,25 +67,33 @@
   };
 
   /* ---------- 스테이지 선택 ---------- */
+  function badgeCase() {
+    const d = D(), cnt = Game.badgeCount(), R = PTD.REGIONS.kanto;
+    const slots = PTD.STAGES.map(function (s) {
+      const has = !!d.badges[s.id];
+      return '<div class="bslot ' + (has ? 'has' : '') + '" title="' + esc(s.badge.name) + '">' + spr('badge' + s.badge.n, 30, has ? '' : 'sil') + '<small>' + (has ? esc(s.badge.name.replace('배지', '')) : '?') + '</small></div>';
+    }).join('');
+    return '<div class="win bcase"><div class="bc-h"><b>' + R.name + ' 체육관 도전</b><span>배지 ' + cnt + ' / ' + PTD.STAGES.length + '</span></div><div class="bslots">' + slots + '</div></div>';
+  }
   function rStages() {
     const d = D();
-    return '<div class="stage-list">' + PTD.STAGES.map(function (s) {
-      const un = Game.isUnlocked(s.id), st = d.stages[s.id] || { stars: 0, cleared: false }, boss = PTD.ENEMIES[s.boss];
+    return badgeCase() + '<div class="stage-list">' + PTD.STAGES.map(function (s) {
+      const un = Game.isUnlocked(s.id), st = d.stages[s.id] || { stars: 0, cleared: false }, boss = PTD.ENEMIES[s.boss], has = !!d.badges[s.id];
       const stars = [1, 2, 3].map(function (i) { return '<i class="ico star' + (i <= st.stars ? '' : ' off') + '"></i>'; }).join('');
       return '<div class="win card stage ' + (un ? '' : 'locked') + '" data-act="' + (un ? 'stage' : 'locked') + '" data-id="' + s.id + '">' +
         '<canvas class="prev" data-stage="' + s.id + '"></canvas>' +
-        '<div class="s-info"><div class="s-no">STAGE ' + s.id + '</div><h3>' + esc(s.name) + '</h3><p>' + esc(s.sub) + '</p>' +
-        '<div class="s-row">' + spr(boss.sprite, 32) + '<span>보스 ' + esc(boss.name) + '<br>웨이브 ' + s.waves + '</span></div>' +
+        '<div class="s-info"><div class="s-no">GYM ' + s.id + ' · ' + esc(s.gym) + '</div><h3>' + esc(s.name) + '</h3><p>관장 <b>' + esc(s.leader) + '</b> · ' + (PTD.TYPES[s.gymType] ? PTD.TYPES[s.gymType].n : '') + ' 타입</p>' +
+        '<div class="s-row">' + spr(boss.sprite, 36) + '<span>에이스 <b>' + esc(s.ace) + '</b><br>웨이브 ' + s.waves + '</span><span class="sbadge' + (has ? '' : ' no') + '">' + spr('badge' + s.badge.n, 28, has ? '' : 'sil') + '</span></div>' +
         '<div class="stars">' + stars + '</div>' +
-        '<div class="s-rew">' + ico('coin') + fmt(st.cleared ? s.repeat.coins : s.reward.coins) + ' ' + ico('ticket') + (st.cleared ? s.repeat.tickets : s.reward.tickets) + (st.cleared ? '' : ' ' + ico('gem') + s.reward.gems) + '</div></div>' +
-        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>STAGE ' + (s.id - 1) + ' 클리어 필요</span></div>') + '</div>';
+        '<div class="s-rew">' + ico('coin') + fmt(st.cleared ? s.repeat.coins : s.reward.coins) + ' ' + ico('ticket') + (st.cleared ? s.repeat.tickets : s.reward.tickets) + (st.cleared ? '' : ' ' + ico('gem') + s.reward.gems) + (has ? '' : ' · ' + esc(s.badge.name)) + '</div></div>' +
+        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + esc(PTD.STAGES[s.id - 2].name) + ' 클리어 필요</span></div>') + '</div>';
     }).join('') + '</div>';
   }
   UI.teamSel = [];
   function teamModal(stageId) {
     const d = D(); UI.teamSel = d.team.filter(function (id) { return d.owned[id]; }).slice(); UI.teamStage = stageId;
     const st = PTD.STAGES[stageId - 1];
-    UI.modal('<h3>출격 편성 - ' + esc(st.name) + '</h3><p class="mut">최대 ' + C.MAX_TEAM + '마리까지 선택하세요. 전투 중 같은 포켓몬을 최대 ' + C.MAX_COPIES + '번 배치할 수 있습니다.</p><div id="teamBox"></div>', 'wide');
+    UI.modal('<h3>' + esc(st.name) + ' - 관장 ' + esc(st.leader) + '</h3><p class="quote">"' + esc(st.quote) + '"</p><p class="mut">에이스 ' + esc(st.ace) + '을(를) 쓰러뜨리면 ' + esc(st.badge.name) + '를 얻습니다. 최대 ' + C.MAX_TEAM + '마리까지 선택하세요. 전투 중 같은 포켓몬을 최대 ' + C.MAX_COPIES + '번 배치할 수 있습니다.</p><div id="teamBox"></div>', 'wide');
     renderTeamBox();
   }
   function renderTeamBox() {
