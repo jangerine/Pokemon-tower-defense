@@ -27,7 +27,9 @@ js/main.js        시작점
 
 ## 밸런스/내용 수정 팁
 - 포켓몬 능력치·비용: `js/data.js`의 `add({...})`
-- 스테이지/웨이브 난이도: `PTD.STAGES`의 `hpScale`, `coins`, `lives`
+- 스테이지(=체육관): `PTD.STAGES` — `leader`(관장), `ace`/`boss`(에이스=최종 보스), `badge`(클리어 배지), `hpScale`, `coins`, `lives`
+- 새 지역을 추가하려면 `PTD.STAGES`에 `region`이 다른 체육관을 이어 붙이면 됩니다.
+- 배지는 `Save.data.badges`에 저장되며(스테이지 id → true), 진화 재료로 쓰는 로직은 아직 연결하지 않았습니다.
 - 뽑기 확률: `PTD.RARITY[].rate`, 천장: `PTD.CFG.GACHA_PITY`
 - 스프라이트를 PNG로 바꾸고 싶으면 `PTD.Sprites.get(id)`가 20x20 캔버스를 반환하도록만 유지하면 됩니다.
 
