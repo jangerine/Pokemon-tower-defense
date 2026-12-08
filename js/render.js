@@ -12,7 +12,11 @@
     cave:    { base: '#6a5e6e', alt: '#5c5260', dot: '#4a4250', hi: '#847892', path: '#a89888', edge: '#786858', pdot: '#988878' },
     beach:   { base: '#f0dca0', alt: '#e8d090', dot: '#d8c078', hi: '#f8ecc0', path: '#c8a868', edge: '#98784a', pdot: '#b89858' },
     haunted: { base: '#54447a', alt: '#483a6c', dot: '#3c3060', hi: '#6c5c94', path: '#9080b0', edge: '#605080', pdot: '#8070a0' },
-    volcano: { base: '#5c4a44', alt: '#4e3e3a', dot: '#40322e', hi: '#7a645c', path: '#b09078', edge: '#806048', pdot: '#a08068' }
+    volcano: { base: '#5c4a44', alt: '#4e3e3a', dot: '#40322e', hi: '#7a645c', path: '#b09078', edge: '#806048', pdot: '#a08068' },
+    rock:    { base: '#8a7e72', alt: '#7c7066', dot: '#6a5e54', hi: '#a0948a', path: '#d0c0a0', edge: '#988466', pdot: '#c0b090' },
+    city:    { base: '#9aa0a8', alt: '#8a9098', dot: '#7a8088', hi: '#b4bcc4', path: '#5c606c', edge: '#383c48', pdot: '#6c707c' },
+    psychic: { base: '#7a5aa0', alt: '#6c4e92', dot: '#5c4082', hi: '#9a7ac0', path: '#dcc0ec', edge: '#a888c0', pdot: '#ccaadc' },
+    earth:   { base: '#8a6a44', alt: '#7a5c3a', dot: '#6a4e30', hi: '#a08058', path: '#d0b080', edge: '#907048', pdot: '#bea070' }
   };
   function rnd(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function R(x, y, w, h, c) { return function (ctx) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }; }
@@ -39,6 +43,19 @@
       fr(ctx, x + 6, y + 32, 28, 4, 'rgba(0,0,0,.28)'); fr(ctx, x + 10, y + 12, 20, 22, '#a8a0b8'); fr(ctx, x + 12, y + 8, 16, 4, '#a8a0b8'); fr(ctx, x + 14, y + 6, 12, 2, '#a8a0b8');
       fr(ctx, x + 10, y + 12, 4, 22, '#c4bcd0'); fr(ctx, x + 26, y + 12, 4, 22, '#807898'); fr(ctx, x + 18, y + 14, 4, 12, '#6a6280'); fr(ctx, x + 14, y + 18, 12, 4, '#6a6280');
     },
+    pylon: function (ctx, x, y) {
+      fr(ctx, x + 8, y + 32, 24, 4, 'rgba(0,0,0,.25)'); fr(ctx, x + 12, y + 8, 16, 26, '#c8ccd4'); fr(ctx, x + 12, y + 8, 4, 26, '#e4e8ee'); fr(ctx, x + 24, y + 8, 4, 26, '#9498a4');
+      fr(ctx, x + 14, y + 12, 4, 4, '#ffe848'); fr(ctx, x + 22, y + 12, 4, 4, '#ffe848'); fr(ctx, x + 14, y + 20, 4, 4, '#ffe848'); fr(ctx, x + 22, y + 24, 4, 4, '#505868'); fr(ctx, x + 18, y + 2, 4, 8, '#505868'); fr(ctx, x + 16, y + 2, 8, 2, '#f04848');
+    },
+    crystal: function (ctx, x, y) {
+      fr(ctx, x + 6, y + 32, 28, 4, 'rgba(0,0,0,.25)');
+      for (let i = 0; i < 5; i++) { const w = 6 + i * 4, yy = y + 8 + i * 5; fr(ctx, x + 20 - w / 2, yy, w, 5, '#c070e8'); fr(ctx, x + 20 - w / 2, yy, 3, 5, '#e8b0ff'); fr(ctx, x + 20 + w / 2 - 3, yy, 3, 5, '#8040b0'); }
+      fr(ctx, x + 18, y + 3, 4, 5, '#e8b0ff'); fr(ctx, x + 28, y + 14, 4, 8, '#f090d0'); fr(ctx, x + 8, y + 20, 4, 8, '#f090d0');
+    },
+    boulder: function (ctx, x, y) {
+      fr(ctx, x + 6, y + 32, 28, 4, 'rgba(0,0,0,.28)'); fr(ctx, x + 8, y + 14, 24, 20, '#6a5440'); fr(ctx, x + 12, y + 8, 16, 8, '#6a5440'); fr(ctx, x + 12, y + 10, 8, 6, '#9a7c5c'); fr(ctx, x + 8, y + 14, 4, 20, '#8a6c4c');
+      fr(ctx, x + 24, y + 22, 8, 12, '#4a3828'); fr(ctx, x + 16, y + 24, 6, 2, '#4a3828');
+    },
     lava: function (ctx, x, y) {
       fr(ctx, x + 6, y + 32, 28, 4, 'rgba(0,0,0,.3)'); fr(ctx, x + 8, y + 14, 24, 20, '#3a2a28'); fr(ctx, x + 12, y + 8, 16, 8, '#3a2a28'); fr(ctx, x + 8, y + 14, 4, 20, '#54403c');
       fr(ctx, x + 16, y + 14, 4, 8, '#f08030'); fr(ctx, x + 20, y + 20, 4, 8, '#f8d030'); fr(ctx, x + 14, y + 22, 6, 4, '#f08030'); fr(ctx, x + 24, y + 14, 4, 4, '#e84820');
@@ -56,6 +73,12 @@
       if (kind === 1) { fr(ctx, x + ox, y + oy, 6, 4, '#f8b8c8'); fr(ctx, x + ox + 2, y + oy - 2, 2, 2, '#f8b8c8'); } else if (kind === 2) { fr(ctx, x + ox, y + oy, 6, 6, '#f08050'); fr(ctx, x + ox + 2, y + oy + 2, 2, 2, '#f8f0c0'); } else fr(ctx, x + ox, y + oy, 6, 4, '#d8c078');
     } else if (theme === 'haunted') {
       if (kind === 1) { fr(ctx, x + ox, y + oy, 2, 8, '#8c7cb0'); fr(ctx, x + ox + 2, y + oy + 2, 2, 4, '#8c7cb0'); } else if (kind === 2) { fr(ctx, x + ox, y + oy, 6, 4, '#c8c0d8'); fr(ctx, x + ox + 4, y + oy - 2, 2, 2, '#c8c0d8'); } else fr(ctx, x + ox, y + oy, 4, 4, '#3c3060');
+    } else if (theme === 'city') {
+      if (kind === 1) { fr(ctx, x + ox, y + oy, 8, 2, '#f8e060'); } else if (kind === 2) { fr(ctx, x + ox, y + oy, 2, 6, '#ffe848'); fr(ctx, x + ox + 2, y + oy + 2, 2, 4, '#ffe848'); } else fr(ctx, x + ox, y + oy, 4, 4, '#6c707c');
+    } else if (theme === 'psychic') {
+      if (kind === 1) { fr(ctx, x + ox, y + oy, 2, 6, '#f8d8ff'); fr(ctx, x + ox - 2, y + oy + 2, 6, 2, '#f8d8ff'); } else if (kind === 2) fr(ctx, x + ox, y + oy, 4, 4, '#ffb0e0'); else fr(ctx, x + ox, y + oy, 4, 4, '#5c4082');
+    } else if (theme === 'earth' || theme === 'rock') {
+      if (kind === 1) { fr(ctx, x + ox, y + oy, 8, 4, '#6a5440'); fr(ctx, x + ox, y + oy, 8, 2, '#8a7050'); } else if (kind === 2) fr(ctx, x + ox, y + oy, 4, 4, '#a89870'); else fr(ctx, x + ox, y + oy, 6, 4, '#5a4838');
     } else {
       if (kind === 1) { fr(ctx, x + ox, y + oy, 6, 2, '#f08030'); fr(ctx, x + ox + 2, y + oy + 2, 2, 4, '#f08030'); } else if (kind === 2) fr(ctx, x + ox, y + oy, 4, 4, '#2c201c'); else fr(ctx, x + ox, y + oy, 6, 4, '#7a645c');
     }
