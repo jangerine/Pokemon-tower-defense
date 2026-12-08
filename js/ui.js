@@ -1,0 +1,313 @@
+/* ============================================================
+   ui.js - 메뉴 화면 UI (메인/스테이지/도감/뽑기/관리/상점/설정)
+   게임 로직(game.js, battle.js)은 호출만 하고 직접 계산하지 않습니다.
+   ============================================================ */
+(function (g) {
+  'use strict';
+  const PTD = g.PTD, C = PTD.CFG, SP = PTD.SPECIES, Game = PTD.Game, Save = PTD.Save, Sound = PTD.Sound, Sprites = PTD.Sprites;
+  const doc = document;
+  const $ = function (s, r) { return (r || doc).querySelector(s); };
+  const $$ = function (s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); };
+  const esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  const fmt = function (n) { return Number(n).toLocaleString('ko-KR'); };
+  const D = function () { return Save.data; };
+
+  const UI = PTD.UI = { cur: 'title', curArg: null, handlers: {}, modals: [], mng: { sel: null, sort: 'lv' }, dexTab: 'all' };
+  UI.$ = $; UI.$$ = $$; UI.esc = esc; UI.fmt = fmt;
+  const ico = UI.ico = function (n) { return '<i class="ico ' + n + '"></i>'; };
+  const spr = UI.spr = function (id, px, mode) { return '<canvas class="spr" data-sp="' + id + '"' + (mode ? ' data-mode="' + mode + '"' : '') + ' style="width:' + px + 'px;height:' + px + 'px"></canvas>'; };
+  const rar = function (id) { return PTD.RARITY[SP[id].rarity]; };
+  const tchip = UI.typeChip = function (t) { const T = PTD.TYPES[t]; return '<span class="tchip" style="background:' + T.c + '">' + T.n + '</span>'; };
+  UI.resHtml = function () { const d = D(); return '<span class="chip">' + ico('coin') + '<b>' + fmt(d.coins) + '</b></span><span class="chip">' + ico('ticket') + '<b>' + fmt(d.tickets) + '</b></span><span class="chip">' + ico('gem') + '<b>' + fmt(d.gems) + '</b></span>'; };
+
+  UI.on = function (name, fn) { UI.handlers[name] = fn; };
+  UI.toast = function (msg, bad) {
+    const root = $('#toastRoot'); if (!root) return; const t = doc.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; root.appendChild(t);
+    while (root.children.length > 3) root.removeChild(root.firstChild);
+    setTimeout(function () { t.classList.add('out'); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 300); }, 1900);
+    if (bad) Sound.play('error');
+  };
+  UI.modal = function (html, cls) {
+    const m = doc.createElement('div'); m.className = 'modal-back'; m.innerHTML = '<div class="win modal ' + (cls || '') + '">' + html + '</div>';
+    $('#modalRoot').appendChild(m); Sprites.paintAll(m); UI.modals.push(m); return m;
+  };
+  UI.closeModal = function () { const m = UI.modals.pop(); if (m && m.parentNode) m.parentNode.removeChild(m); };
+  UI.closeAll = function () { while (UI.modals.length) UI.closeModal(); };
+  UI.confirm = function (msg, yes, opt) {
+    opt = opt || {};
+    const m = UI.modal('<h3>' + esc(opt.title || '확인') + '</h3><p class="pre">' + esc(msg) + '</p><div class="btnrow"><button class="btn" data-act="mclose">' + esc(opt.no || '취소') + '</button><button class="btn red" data-act="myes">' + esc(opt.yes || '확인') + '</button></div>', 'small');
+    m._yes = yes; return m;
+  };
+
+  /* ---------- 화면 전환 ---------- */
+  function showScreen(name) { ['title', 'view', 'battle'].forEach(function (n) { const el = $('#' + n); if (el) el.classList.toggle('active', n === name); }); }
+  UI.showScreen = showScreen;
+  const TITLES = { stages: '스테이지 선택', dex: '포켓몬 도감', gacha: '포켓몬 뽑기', manage: '포켓몬 관리', shop: '상점', settings: '설정' };
+
+  UI.go = function (name, arg) {
+    Sound.unlock(); UI.closeAll(); UI.cur = name; UI.curArg = arg;
+    if (name === 'title') { showScreen('title'); UI.renderTitle(); Sound.music('menu'); return; }
+    const R = { stages: rStages, dex: rDex, gacha: rGacha, manage: rManage, shop: rShop, settings: rSettings }[name]; if (!R) return;
+    const view = $('#view'), prev = $('.body', view), sc = prev && UI.lastScreen === name ? prev.scrollTop : 0;
+    view.innerHTML = '<header class="bar"><button class="btn sm" data-act="back">뒤로</button><h2>' + TITLES[name] + '</h2><div class="res">' + UI.resHtml() + '</div></header><div class="body ' + name + '">' + R(arg) + '</div>';
+    UI.lastScreen = name; Sprites.paintAll(view);
+    $$('canvas[data-stage]', view).forEach(function (cv) { PTD.Renderer.mapPreview(cv, PTD.STAGES[Number(cv.getAttribute('data-stage')) - 1]); });
+    const body = $('.body', view); if (body) body.scrollTop = sc;
+    showScreen('view'); if (UI.musicName !== 'menu') Sound.music('menu'); UI.musicName = 'menu';
+  };
+  UI.refresh = function () { if (UI.cur !== 'title' && UI.cur !== 'battle') UI.go(UI.cur, UI.curArg); };
+
+  UI.renderTitle = function () {
+    const d = D(); const items = [['stages', '게임 시작'], ['dex', '포켓몬 도감'], ['gacha', '포켓몬 뽑기'], ['manage', '포켓몬 관리'], ['shop', '상점'], ['settings', '설정']];
+    $('#mainMenu').innerHTML = items.map(function (it) {
+      let badge = ''; if (it[0] === 'shop' && Game.canClaimDaily()) badge = '<em class="badge">!</em>'; if (it[0] === 'gacha' && d.tickets > 0) badge = '<em class="badge">' + d.tickets + '</em>';
+      return '<button class="menu-item" data-act="go" data-to="' + it[0] + '"><i class="cur"></i>' + it[1] + badge + '</button>';
+    }).join('');
+    UI.musicName = 'menu';
+  };
+
+  /* ---------- 스테이지 선택 ---------- */
+  function rStages() {
+    const d = D();
+    return '<div class="stage-list">' + PTD.STAGES.map(function (s) {
+      const un = Game.isUnlocked(s.id), st = d.stages[s.id] || { stars: 0, cleared: false }, boss = PTD.ENEMIES[s.boss];
+      const stars = [1, 2, 3].map(function (i) { return '<i class="ico star' + (i <= st.stars ? '' : ' off') + '"></i>'; }).join('');
+      return '<div class="win card stage ' + (un ? '' : 'locked') + '" data-act="' + (un ? 'stage' : 'locked') + '" data-id="' + s.id + '">' +
+        '<canvas class="prev" data-stage="' + s.id + '"></canvas>' +
+        '<div class="s-info"><div class="s-no">STAGE ' + s.id + '</div><h3>' + esc(s.name) + '</h3><p>' + esc(s.sub) + '</p>' +
+        '<div class="s-row">' + spr(boss.sprite, 32) + '<span>보스 ' + esc(boss.name) + '<br>웨이브 ' + s.waves + '</span></div>' +
+        '<div class="stars">' + stars + '</div>' +
+        '<div class="s-rew">' + ico('coin') + fmt(st.cleared ? s.repeat.coins : s.reward.coins) + ' ' + ico('ticket') + (st.cleared ? s.repeat.tickets : s.reward.tickets) + (st.cleared ? '' : ' ' + ico('gem') + s.reward.gems) + '</div></div>' +
+        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>STAGE ' + (s.id - 1) + ' 클리어 필요</span></div>') + '</div>';
+    }).join('') + '</div>';
+  }
+  UI.teamSel = [];
+  function teamModal(stageId) {
+    const d = D(); UI.teamSel = d.team.filter(function (id) { return d.owned[id]; }).slice(); UI.teamStage = stageId;
+    const st = PTD.STAGES[stageId - 1];
+    UI.modal('<h3>출격 편성 - ' + esc(st.name) + '</h3><p class="mut">최대 ' + C.MAX_TEAM + '마리까지 선택하세요. 전투 중 같은 포켓몬을 최대 ' + C.MAX_COPIES + '번 배치할 수 있습니다.</p><div id="teamBox"></div>', 'wide');
+    renderTeamBox();
+  }
+  function renderTeamBox() {
+    const box = $('#teamBox'); if (!box) return; const d = D();
+    const ids = Object.keys(d.owned).sort(function (a, b) { return Game.calcStats(b, d.owned[b].lv, d.owned[b].star).dps - Game.calcStats(a, d.owned[a].lv, d.owned[a].star).dps; });
+    const slots = []; for (let i = 0; i < C.MAX_TEAM; i++) { const id = UI.teamSel[i]; slots.push(id ? '<div class="tslot on" data-act="tpick" data-id="' + id + '">' + spr(id, 40) + '<small>' + esc(SP[id].name) + '</small></div>' : '<div class="tslot"><small>비어있음</small></div>'); }
+    box.innerHTML = '<div class="tslots">' + slots.join('') + '</div><div class="pgrid">' + ids.map(function (id) {
+      const e = d.owned[id], s = SP[id], on = UI.teamSel.indexOf(id) >= 0, st = Game.calcStats(id, e.lv, e.star);
+      return '<div class="pcard sm r' + s.rarity + (on ? ' sel' : '') + '" data-act="tpick" data-id="' + id + '">' + spr(id, 48) + '<b>' + esc(s.name) + '</b><small>Lv.' + e.lv + ' · DPS ' + st.dps.toFixed(0) + '</small><small>' + ico('coin') + s.cost + '</small>' + (on ? '<i class="tick">' + ico('check') + '</i>' : '') + '</div>';
+    }).join('') + '</div><div class="btnrow"><button class="btn" data-act="mclose">취소</button><button class="btn red" data-act="tstart">출격!</button></div>';
+    Sprites.paintAll(box);
+  }
+
+  /* ---------- 포켓몬 관리 ---------- */
+  function sortIds(ids, mode) {
+    const d = D();
+    return ids.sort(function (a, b) {
+      if (mode === 'rar') return SP[b].rarity - SP[a].rarity || d.owned[b].lv - d.owned[a].lv;
+      if (mode === 'no') return SP[a].no - SP[b].no;
+      return d.owned[b].lv - d.owned[a].lv || SP[b].rarity - SP[a].rarity;
+    });
+  }
+  function rManage() {
+    const d = D(), ids = sortIds(Object.keys(d.owned), UI.mng.sort);
+    if (!UI.mng.sel || !d.owned[UI.mng.sel]) UI.mng.sel = ids[0];
+    const strip = []; for (let i = 0; i < C.MAX_TEAM; i++) { const id = d.team[i]; strip.push(id && d.owned[id] ? '<div class="tslot on" data-act="msel" data-id="' + id + '">' + spr(id, 36) + '</div>' : '<div class="tslot"><small>-</small></div>'); }
+    const sorts = [['lv', '레벨순'], ['rar', '등급순'], ['no', '번호순']].map(function (s) { return '<button class="btn xs ' + (UI.mng.sort === s[0] ? 'on' : '') + '" data-act="msort" data-s="' + s[0] + '">' + s[1] + '</button>'; }).join('');
+    const list = ids.map(function (id) {
+      const e = d.owned[id], s = SP[id], inT = d.team.indexOf(id) >= 0;
+      return '<div class="pcard r' + s.rarity + (UI.mng.sel === id ? ' sel' : '') + '" data-act="msel" data-id="' + id + '">' + spr(id, 48) + '<b>' + esc(s.name) + '</b><small>Lv.' + e.lv + (e.star ? ' ★' + e.star : '') + '</small>' + (inT ? '<i class="team-tag">팀</i>' : '') + (e.dupes ? '<i class="dupe-tag">+' + e.dupes + '</i>' : '') + '</div>';
+    }).join('');
+    return '<div class="mng"><div class="mng-l"><div class="team-strip"><span class="mut">현재 팀 ' + d.team.length + '/' + C.MAX_TEAM + '</span><div class="tslots">' + strip.join('') + '</div></div><div class="sortrow">' + sorts + '<span class="mut">보유 ' + ids.length + '마리</span></div><div class="pgrid">' + list + '</div></div><div class="mng-r win">' + detailHtml(UI.mng.sel) + '</div></div>';
+  }
+  function statRow(label, cur, nx, unit, dec) {
+    const diff = nx != null ? nx - cur : 0; const f = function (v) { return Number(v).toFixed(dec); };
+    return '<div class="srow"><span>' + label + '</span><b>' + f(cur) + unit + '</b>' + (nx != null && diff > 0.0001 ? '<em class="up">▲ ' + f(nx) + unit + '</em>' : '') + '</div>';
+  }
+  function detailHtml(id) {
+    const d = D(), s = SP[id], e = d.owned[id]; if (!s || !e) return '<p class="mut">포켓몬을 선택하세요.</p>';
+    const cur = Game.calcStats(id, e.lv, e.star), canLv = e.lv < Game.maxLevel(id), nx = canLv ? Game.calcStats(id, e.lv + 1, e.star) : null;
+    const stars = []; for (let i = 0; i < C.MAX_STAR; i++) stars.push('<i class="ico star' + (i < e.star ? '' : ' off') + '"></i>');
+    const lvCost = canLv ? Game.levelCost(id, e.lv) : 0, starNeed = e.star < C.MAX_STAR ? Game.starCost(e.star) : 0;
+    let evo = '';
+    if (s.evolveTo) {
+      const to = SP[s.evolveTo], ready = e.lv >= s.evolveLv;
+      evo = '<button class="btn gold ' + (ready && d.coins >= s.evolveCost ? '' : 'dim') + '" data-act="mevolve" data-id="' + id + '">진화 → ' + esc(to.name) + ' ' + (ready ? ico('coin') + fmt(s.evolveCost) : '(Lv.' + s.evolveLv + ')') + '</button>';
+    }
+    const inT = d.team.indexOf(id) >= 0;
+    return '<div class="dhead">' + spr(id, 96) + '<div><h3>' + esc(s.name) + '</h3><div>' + tchip(s.type) + ' <span class="rtag" style="background:' + rar(id).color + '">' + rar(id).name + '</span></div><div class="stars">' + stars.join('') + '</div><div class="mut">No.' + s.no + '</div></div></div>' +
+      '<div class="lvline">Lv.<b>' + e.lv + '</b> / ' + Game.maxLevel(id) + (s.evolveTo && e.lv >= s.evolveLv ? ' <em class="up">진화 가능!</em>' : '') + '</div>' +
+      statRow('공격력', cur.atk, nx && nx.atk, '', 1) + statRow('공격 속도', cur.spd, nx && nx.spd, '/초', 2) + statRow('사거리', cur.range, nx && nx.range, '칸', 2) +
+      '<div class="srow"><span>초당 피해(DPS)</span><b>' + cur.dps.toFixed(1) + '</b>' + (nx ? '<em class="up">▲ ' + nx.dps.toFixed(1) + '</em>' : '') + '</div>' +
+      '<div class="srow"><span>배치 비용</span><b>' + ico('coin') + s.cost + '</b></div>' +
+      '<div class="traits"><b>' + esc(s.role) + '</b><ul>' + s.traits.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><p class="mut">' + esc(s.desc) + '</p></div>' +
+      '<div class="dupebox">중복 포켓몬 조각 <b>' + e.dupes + '</b>개' + (e.star < C.MAX_STAR ? ' (각성에 ' + starNeed + '개 필요)' : ' (최대 각성)') + '</div>' +
+      '<div class="btncol">' +
+      (canLv ? '<button class="btn blue ' + (d.coins >= lvCost ? '' : 'dim') + '" data-act="mlevel" data-id="' + id + '">레벨업 ' + ico('coin') + fmt(lvCost) + '</button>' : '<button class="btn dim" data-act="mnone">' + (s.evolveTo ? '진화가 필요합니다' : '최대 레벨') + '</button>') +
+      (e.star < C.MAX_STAR ? '<button class="btn purple ' + (e.dupes >= starNeed ? '' : 'dim') + '" data-act="mstar" data-id="' + id + '">각성 ★' + (e.star + 1) + ' (조각 ' + starNeed + ')</button>' : '') + evo +
+      '<button class="btn ' + (inT ? 'red' : '') + '" data-act="mteam" data-id="' + id + '">' + (inT ? '팀에서 빼기' : '팀에 넣기') + '</button></div>';
+  }
+  UI.evolveAnim = function (from, to) {
+    const m = UI.modal('<div class="evo"><div class="evo-sprite flashing">' + spr(from, 160) + '</div><p class="evo-msg">...?</p></div>', 'small center');
+    Sound.play('evolve');
+    setTimeout(function () {
+      if (!m.parentNode) return;
+      $('.evo-sprite', m).classList.remove('flashing'); $('.evo-sprite', m).innerHTML = spr(to, 160); Sprites.paintAll(m);
+      $('.evo-msg', m).innerHTML = '<b>' + esc(SP[from].name) + '</b> → <b>' + esc(SP[to].name) + '</b><br>진화 성공!';
+      $('.evo', m).insertAdjacentHTML('beforeend', '<button class="btn red" data-act="mclose">확인</button>');
+    }, 1700);
+  };
+
+  /* ---------- 뽑기 ---------- */
+  function rGacha() {
+    const d = D(), left = Math.max(0, C.GACHA_PITY - d.pity);
+    const rows = PTD.RARITY.map(function (r) {
+      const pool = PTD.GACHA_POOL[r.id];
+      return '<div class="rrow"><span class="rtag" style="background:' + r.color + '">' + r.name + '</span><b>' + r.rate + '%</b><div class="mini">' + pool.map(function (id) { return spr(id, 28); }).join('') + '</div></div>';
+    }).join('');
+    return '<div class="gacha-page"><div class="win banner-box"><div class="gball"><i class="big-ball idle"></i></div><h3>몬스터볼 뽑기</h3><p class="mut">전설 확정까지 <b>' + left + '</b>회 · 누적 ' + d.pulls + '회</p>' +
+      '<div class="btnrow"><button class="btn red big" data-act="pull" data-n="1">1회 뽑기<br><small>' + ico('ticket') + '1</small></button><button class="btn gold big" data-act="pull" data-n="10">10회 뽑기<br><small>' + ico('ticket') + '10 · 희귀 이상 1마리 보장</small></button></div>' +
+      '<p class="mut">뽑기권 보유: ' + ico('ticket') + '<b>' + d.tickets + '</b> <button class="btn xs" data-act="go" data-to="shop">뽑기권 구하기</button></p></div>' +
+      '<div class="win rates"><h3>등급별 확률 / 등장 포켓몬</h3>' + rows + '<p class="mut">이미 가진 포켓몬(진화 계열 포함)이 나오면 <b>중복 조각</b>으로 저장되어 각성(★)에 사용됩니다. 진화 형태(리자몽 등)는 뽑기가 아니라 진화로만 얻습니다.</p></div></div>';
+  }
+  UI.playGacha = function (results) {
+    const best = Math.max.apply(null, results.map(function (r) { return r.rarity; }));
+    const m = UI.modal('<div class="gacha-stage g' + best + '"><div class="ball-wrap"><i class="big-ball"></i></div><p class="gmsg">몬스터볼이 흔들린다...</p></div>', 'full');
+    const stage = $('.gacha-stage', m), alive = function () { return !!m.parentNode; };
+    let shakes = 0; const iv = setInterval(function () { if (!alive()) { clearInterval(iv); return; } shakes++; stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); Sound.play('gachaShake'); if (shakes >= 3) clearInterval(iv); }, 650);
+    setTimeout(function () { if (!alive()) return; stage.classList.add('open'); Sound.play('gachaOpen'); }, 2200);
+    setTimeout(function () { if (alive()) reveal(0); }, 2900);
+    function card(r) {
+      const s = SP[r.id], rr = PTD.RARITY[r.rarity];
+      const info = r.isNew ? '<span class="newtag">NEW!</span>' : (r.coins ? '<span class="dupetag">중복! 코인 +' + fmt(r.coins) + '</span>' : '<span class="dupetag">중복! 조각 +1</span>');
+      return { s: s, rr: rr, info: info };
+    }
+    function reveal(i) {
+      if (!alive()) return; const r = results[i], c = card(r);
+      stage.className = 'gacha-stage g' + r.rarity + ' revealed';
+      stage.innerHTML = '<div class="rev-card r' + r.rarity + '"><div class="rays"></div>' + spr(r.id, 160) + '<h2>' + esc(c.s.name) + '</h2><div><span class="rtag" style="background:' + c.rr.color + '">' + c.rr.name + '</span> ' + tchip(c.s.type) + '</div>' + c.info + '<p class="mut">' + esc(c.s.role) + '</p></div>' +
+        '<div class="btnrow">' + (results.length > 1 ? '<button class="btn" data-act="gskip">건너뛰기</button>' : '') + '<button class="btn red" data-act="gnext">' + (i < results.length - 1 ? '다음 (' + (i + 1) + '/' + results.length + ')' : '확인') + '</button></div>';
+      Sprites.paintAll(stage); Sound.play('reveal' + r.rarity); m._i = i;
+    }
+    function summary() {
+      if (!alive()) return; stage.className = 'gacha-stage summary';
+      stage.innerHTML = '<h3>뽑기 결과</h3><div class="sumgrid">' + results.map(function (r) { const s = SP[r.id]; return '<div class="pcard sm r' + r.rarity + '">' + spr(r.id, 48) + '<b>' + esc(s.name) + '</b>' + (r.isNew ? '<i class="newtag s">NEW</i>' : '<small>조각 +' + (r.coins ? '코인' : 1) + '</small>') + '</div>'; }).join('') + '</div>' +
+        '<div class="btnrow"><button class="btn" data-act="gclose">닫기</button><button class="btn red" data-act="pull" data-n="' + results.length + '" data-again="1">한 번 더 (' + ico('ticket') + results.length + ')</button></div>';
+      Sprites.paintAll(stage);
+    }
+    m._reveal = reveal; m._summary = summary; m._n = results.length; UI.gachaM = m;
+  };
+
+  /* ---------- 도감 ---------- */
+  function rDex() {
+    const d = D(), list = PTD.dexList(), tab = UI.dexTab, cnt = Game.dexCount();
+    const tabs = [['all', '전체'], ['own', '보유'], ['wild', '야생']].map(function (t) { return '<button class="btn xs ' + (tab === t[0] ? 'on' : '') + '" data-act="dtab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+    const items = list.filter(function (x) { const st = d.dex[x.id]; return tab === 'all' || (tab === 'own' && st === 'own') || (tab === 'wild' && st === 'seen'); }).map(function (x) {
+      const st = d.dex[x.id];
+      return '<div class="dcard ' + (st || 'none') + '" data-act="dinfo" data-id="' + x.id + '">' + spr(x.id, 56, st ? '' : 'sil') + '<small>No.' + String(x.no).padStart(3, '0') + '</small><b>' + (st ? esc(x.name) : '???') + '</b>' + (st === 'own' ? '<i class="ico ball"></i>' : '') + '</div>';
+    }).join('');
+    const ms = PTD.DEX_MILESTONES.map(function (m, i) {
+      const done = d.dexClaimed[m.n], can = !done && cnt >= m.n;
+      return '<button class="btn xs ' + (done ? 'dim' : can ? 'gold' : 'dim') + '" data-act="dreward" data-i="' + i + '">' + m.n + '종 ' + (m.gems ? ico('gem') + m.gems : '') + (m.tickets ? ico('ticket') + m.tickets : '') + (done ? ' 완료' : '') + '</button>';
+    }).join('');
+    return '<div class="dexhead"><div class="win"><b>도감 등록 ' + cnt + ' / ' + list.length + '</b><div class="bar2"><i style="width:' + Math.round(cnt / list.length * 100) + '%"></i></div><div class="ms">' + ms + '</div></div><div class="tabs">' + tabs + '</div></div><div class="dgrid">' + (items || '<p class="mut">표시할 포켓몬이 없습니다.</p>') + '</div>';
+  }
+  function dexInfo(id) {
+    const x = PTD.dexList().filter(function (e) { return e.id === id; })[0]; if (!x) return; const st = D().dex[id], s = SP[id];
+    let h = '<div class="dhead">' + spr(id, 96, st ? '' : 'sil') + '<div><h3>' + (st ? esc(x.name) : '???') + '</h3><div class="mut">No.' + String(x.no).padStart(3, '0') + '</div>' + (st ? '<div>' + x.types.map(tchip).join(' ') + '</div>' : '') + '<div class="mut">' + (st === 'own' ? '보유 중' : st === 'seen' ? '야생에서 발견' : '아직 만나지 못했어요') + '</div></div></div>';
+    if (st) h += '<p>' + esc(x.desc || '야생에서 나타나 길을 막는 포켓몬.') + '</p>';
+    if (st === 'own' && s) { const b = s.base; h += '<div class="srow"><span>역할</span><b>' + esc(s.role) + '</b></div><div class="srow"><span>기본 능력치</span><b>공격 ' + b.atk + ' · 속도 ' + b.spd + ' · 사거리 ' + b.range + '</b></div>'; if (s.evolveTo) h += '<div class="srow"><span>진화</span><b>Lv.' + s.evolveLv + ' → ' + esc(SP[s.evolveTo].name) + '</b></div>'; }
+    h += '<div class="btnrow"><button class="btn red" data-act="mclose">닫기</button></div>';
+    UI.modal(h, 'small');
+  }
+
+  /* ---------- 상점 ---------- */
+  function rShop() {
+    const d = D(), can = Game.canClaimDaily();
+    const items = Game.SHOP.map(function (it) {
+      const cost = Object.keys(it.cost).map(function (k) { return ico(k === 'gems' ? 'gem' : 'coin') + fmt(it.cost[k]); }).join(' ');
+      const give = Object.keys(it.give).map(function (k) { return ico(k === 'tickets' ? 'ticket' : 'coin') + fmt(it.give[k]); }).join(' ');
+      return '<div class="win shopitem"><div><b>' + esc(it.name) + '</b><div class="mut">' + esc(it.desc) + '</div><div>' + give + '</div></div><button class="btn ' + (Object.keys(it.cost).every(function (k) { return d[k] >= it.cost[k]; }) ? 'blue' : 'dim') + '" data-act="buy" data-id="' + it.id + '">' + cost + '</button></div>';
+    }).join('');
+    return '<div class="win daily"><div><h3>일일 보상</h3><div class="mut">매일 1번 무료로 받을 수 있어요.</div><div>' + ico('coin') + '300 ' + ico('ticket') + '1 ' + ico('gem') + '5</div></div><button class="btn ' + (can ? 'red' : 'dim') + '" data-act="daily">' + (can ? '받기!' : '내일 다시') + '</button></div>' +
+      '<div class="shopgrid">' + items + '</div><div class="win mut">' + ico('gem') + ' 보석은 스테이지 첫 클리어 / 별 획득 / 도감 보상으로 얻고, 상점 구매와 전투 중 <b>이어하기</b>(' + Game.REVIVE_COST + '보석)에 사용합니다.</div>';
+  }
+
+  /* ---------- 설정 ---------- */
+  function rSettings() {
+    const s = D().settings, tg = function (k, label) { return '<div class="setrow"><span>' + label + '</span><button class="btn xs ' + (s[k] ? 'on' : '') + '" data-act="sset" data-k="' + k + '">' + (s[k] ? 'ON' : 'OFF') + '</button></div>'; };
+    return '<div class="win setbox">' + tg('sound', '효과음') + tg('music', '배경음악') +
+      '<div class="setrow"><span>볼륨</span><input type="range" min="0" max="100" value="' + Math.round(s.vol * 100) + '" data-act="svol"></div>' +
+      '<div class="setrow"><span>이펙트 품질</span><button class="btn xs" data-act="sq">' + (s.quality ? '높음' : '낮음 (저사양)') + '</button></div>' + tg('dmgText', '피해량 숫자 표시') +
+      '<div class="setrow"><span>기본 전투 배속</span><button class="btn xs" data-act="sspeed">x' + s.speed + '</button></div></div>' +
+      '<div class="win setbox"><h3>저장 데이터</h3><p class="mut">데이터는 이 브라우저(LocalStorage)에 자동 저장됩니다. 기기를 바꿀 때는 내보내기/가져오기를 사용하세요.</p><div class="btnrow"><button class="btn" data-act="export">내보내기</button><button class="btn" data-act="import">가져오기</button><button class="btn red" data-act="reset">초기화</button></div></div>' +
+      '<div class="win setbox mut"><b>조작법</b><br>PC: 마우스로 슬롯 선택 → 풀밭 클릭 배치 / 스페이스 일시정지 / 숫자키 1~6 슬롯 선택 / ESC 취소<br>모바일: 슬롯 터치 → 칸 터치로 배치, 포켓몬을 터치하면 강화·판매<br><br>통계: 전투 ' + D().stats.battles + '회 · 승리 ' + D().stats.wins + '회 · 처치 ' + fmt(D().stats.kills) + '마리<br>이 게임은 비공식 팬 게임이며 비영리 개인 프로젝트입니다.</div>';
+  }
+
+  /* ---------- 이벤트 핸들러 ---------- */
+  const H = UI.handlers;
+  H.go = function (el) { UI.go(el.dataset.to); };
+  H.back = function () { Sound.play('back'); UI.go(UI.cur === 'gacha' || true ? 'title' : 'title'); };
+  H.mclose = function () { UI.closeModal(); };
+  H.myes = function (el) { const m = el.closest('.modal-back'); const fn = m && m._yes; UI.closeModal(); if (fn) fn(); };
+  H.locked = function () { UI.toast('이전 스테이지를 먼저 클리어하세요.', true); };
+  H.stage = function (el) { teamModal(Number(el.dataset.id)); };
+  H.tpick = function (el) {
+    const id = el.dataset.id, i = UI.teamSel.indexOf(id);
+    if (i >= 0) { if (UI.teamSel.length <= 1) { UI.toast('최소 1마리는 편성해야 합니다.', true); return; } UI.teamSel.splice(i, 1); }
+    else { if (UI.teamSel.length >= C.MAX_TEAM) { UI.toast('편성은 최대 ' + C.MAX_TEAM + '마리입니다.', true); return; } UI.teamSel.push(id); }
+    renderTeamBox();
+  };
+  H.tstart = function () { if (!UI.teamSel.length) { UI.toast('포켓몬을 선택하세요.', true); return; } D().team = UI.teamSel.slice(); Save.commit(true); const id = UI.teamStage; UI.closeAll(); UI.startBattle(id); };
+  H.msel = function (el) { UI.mng.sel = el.dataset.id; UI.refresh(); };
+  H.msort = function (el) { UI.mng.sort = el.dataset.s; UI.refresh(); };
+  H.mnone = function () { };
+  H.mlevel = function (el) { const r = Game.levelUp(el.dataset.id); if (!r.ok) { UI.toast(r.reason, true); return; } Sound.play('levelup'); UI.refresh(); };
+  H.mstar = function (el) { const r = Game.starUp(el.dataset.id); if (!r.ok) { UI.toast(r.reason, true); return; } Sound.play('upgrade'); UI.toast('각성 성공! ★' + r.star); UI.refresh(); };
+  H.mevolve = function (el) { const id = el.dataset.id, r = Game.evolve(id); if (!r.ok) { UI.toast(r.reason, true); return; } UI.mng.sel = r.to; UI.refresh(); UI.evolveAnim(id, r.to); };
+  H.mteam = function (el) { const r = Game.toggleTeam(el.dataset.id); if (!r.ok) { UI.toast(r.reason, true); return; } UI.refresh(); };
+  H.pull = function (el) {
+    const n = Number(el.dataset.n); if (el.dataset.again) UI.closeModal();
+    const res = Game.pull(n); if (!res) { UI.toast('뽑기권이 부족합니다. 상점에서 구할 수 있어요.', true); return; }
+    UI.refresh(); UI.playGacha(res);
+  };
+  H.gnext = function () { const m = UI.gachaM; if (!m || !m.parentNode) return; const i = (m._i || 0) + 1; if (i >= m._n) { if (m._n > 1) m._summary(); else { UI.closeModal(); UI.refresh(); } } else m._reveal(i); };
+  H.gskip = function () { const m = UI.gachaM; if (m && m.parentNode) m._summary(); };
+  H.gclose = function () { UI.closeModal(); UI.refresh(); };
+  H.dtab = function (el) { UI.dexTab = el.dataset.t; UI.refresh(); };
+  H.dinfo = function (el) { dexInfo(el.dataset.id); };
+  H.dreward = function (el) { const r = Game.dexReward(Number(el.dataset.i)); if (!r.ok) { UI.toast(r.reason || '받을 수 없습니다.', true); return; } Sound.play('levelup'); UI.toast('도감 보상을 받았습니다!'); UI.refresh(); };
+  H.buy = function (el) { const r = Game.buy(el.dataset.id); if (!r.ok) { UI.toast(r.reason, true); return; } Sound.play('coin'); UI.toast(r.item.name + ' 구매 완료!'); UI.refresh(); };
+  H.daily = function () { const r = Game.claimDaily(); if (!r.ok) { UI.toast(r.reason, true); return; } Sound.play('levelup'); UI.toast('일일 보상 획득! 코인 300 · 뽑기권 1 · 보석 5'); UI.refresh(); };
+  H.sset = function (el) { const s = D().settings, k = el.dataset.k; s[k] = !s[k]; Save.commit(); Sound.config(s); if (k === 'music' && s.music) Sound.music(UI.musicName || 'menu'); UI.refresh(); };
+  H.svol = function () { };
+  H.sq = function () { const s = D().settings; s.quality = s.quality ? 0 : 1; Save.commit(); UI.refresh(); };
+  H.sspeed = function () { const s = D().settings; s.speed = s.speed % 3 + 1; Save.commit(); UI.refresh(); };
+  H.export = function () {
+    const str = Save.exportStr(); UI.modal('<h3>데이터 내보내기</h3><p class="mut">아래 문자열을 복사해 보관하세요.</p><textarea id="expTa" readonly rows="6">' + esc(str) + '</textarea><div class="btnrow"><button class="btn" data-act="mclose">닫기</button><button class="btn red" data-act="copyexp">복사</button></div>', 'small');
+  };
+  H.copyexp = function () {
+    const ta = $('#expTa'); if (!ta) return; ta.select();
+    try { if (navigator.clipboard) navigator.clipboard.writeText(ta.value); else doc.execCommand('copy'); UI.toast('복사했습니다.'); } catch (e) { UI.toast('직접 선택해서 복사하세요.', true); }
+  };
+  H.import = function () { UI.modal('<h3>데이터 가져오기</h3><p class="mut">내보낸 문자열을 붙여넣으세요. 현재 데이터는 덮어씌워집니다.</p><textarea id="impTa" rows="6"></textarea><div class="btnrow"><button class="btn" data-act="mclose">취소</button><button class="btn red" data-act="doimport">가져오기</button></div>', 'small'); };
+  H.doimport = function () { const ta = $('#impTa'); if (!ta) return; if (Save.importStr(ta.value)) { Sound.config(D().settings); UI.closeAll(); UI.toast('데이터를 불러왔습니다.'); UI.refresh(); } else UI.toast('올바르지 않은 데이터입니다.', true); };
+  H.reset = function () { UI.confirm('모든 진행 데이터가 삭제됩니다. 정말 초기화할까요?', function () { UI.confirm('되돌릴 수 없습니다. 마지막 확인입니다.', function () { Save.reset(); Sound.config(D().settings); UI.toast('초기화했습니다.'); UI.go('title'); }, { yes: '초기화', title: '최종 확인' }); }, { yes: '다음', title: '데이터 초기화' }); };
+
+  UI.init = function () {
+    doc.addEventListener('click', function (e) {
+      const el = e.target.closest ? e.target.closest('[data-act]') : null; if (!el || el.disabled) return;
+      const fn = UI.handlers[el.dataset.act]; if (!fn) return;
+      Sound.unlock(); if (el.dataset.act !== 'pull') Sound.play('click');
+      try { fn(el, e); } catch (err) { if (g.console) console.error(err); UI.toast('오류가 발생했습니다. 다시 시도해 주세요.', true); }
+    });
+    doc.addEventListener('input', function (e) {
+      const el = e.target; if (el && el.dataset && el.dataset.act === 'svol') { const s = D().settings; s.vol = Number(el.value) / 100; Sound.config(s); Save.commit(); }
+    });
+    Save.onChange(function () { $$('.res').forEach(function (el) { el.innerHTML = UI.resHtml(); }); });
+    UI.renderTitle();
+    doc.addEventListener('keydown', function (e) {
+      if (UI.cur !== 'title') return; const items = $$('#mainMenu .menu-item'); if (!items.length) return; let i = items.indexOf(doc.activeElement);
+      if (e.key === 'ArrowDown') { items[(i + 1) % items.length].focus(); e.preventDefault(); } else if (e.key === 'ArrowUp') { items[(i - 1 + items.length) % items.length].focus(); e.preventDefault(); }
+    });
+  };
+})(window);
