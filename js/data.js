@@ -30,15 +30,19 @@
     electric: { n: '전기',   c: '#f8d030' }, ice:     { n: '얼음',   c: '#98d8d8' },
     ghost:    { n: '고스트', c: '#705898' }, psychic: { n: '에스퍼', c: '#f85888' },
     dragon:   { n: '드래곤', c: '#7038f8' }, poison:  { n: '독',     c: '#a040a0' },
-    rock:     { n: '바위',   c: '#b8a038' }, flying:  { n: '비행',   c: '#a890f0' }
+    rock:     { n: '바위',   c: '#b8a038' }, flying:  { n: '비행',   c: '#a890f0' },
+    fighting: { n: '격투',   c: '#c03028' }, ground:  { n: '땅',     c: '#e0c068' },
+    bug:      { n: '벌레',   c: '#a8b820' }
   };
-  const SE = { fire: ['grass', 'ice'], water: ['fire', 'rock'], grass: ['water', 'rock'], electric: ['water', 'flying'],
-    ice: ['grass', 'dragon', 'flying'], ghost: ['psychic', 'ghost'], psychic: ['poison'], dragon: ['dragon'],
-    rock: ['fire', 'ice', 'flying'], flying: ['grass'], poison: ['grass'], normal: [] };
+  const SE = { fire: ['grass', 'ice', 'bug'], water: ['fire', 'rock', 'ground'], grass: ['water', 'rock', 'ground'], electric: ['water', 'flying'],
+    ice: ['grass', 'dragon', 'flying', 'ground'], ghost: ['psychic', 'ghost'], psychic: ['poison', 'fighting'], dragon: ['dragon'],
+    rock: ['fire', 'ice', 'flying', 'bug'], flying: ['grass', 'fighting', 'bug'], poison: ['grass'], normal: [],
+    fighting: ['normal', 'ice', 'rock'], ground: ['fire', 'electric', 'poison', 'rock'], bug: ['grass', 'psychic'] };
   const NVE = { fire: ['fire', 'water', 'rock', 'dragon'], water: ['water', 'grass', 'dragon'],
-    grass: ['fire', 'grass', 'poison', 'flying', 'dragon'], electric: ['electric', 'grass', 'dragon'],
+    grass: ['fire', 'grass', 'poison', 'flying', 'dragon', 'bug'], electric: ['electric', 'grass', 'dragon', 'ground'],
     ice: ['fire', 'water', 'ice'], normal: ['rock'], ghost: ['normal'], psychic: ['psychic'],
-    poison: ['poison', 'rock', 'ghost'], rock: [], flying: ['electric', 'rock'], dragon: [] };
+    poison: ['poison', 'rock', 'ghost', 'ground'], rock: ['fighting', 'ground'], flying: ['electric', 'rock'], dragon: [],
+    fighting: ['poison', 'flying', 'psychic', 'bug'], ground: ['grass', 'bug'], bug: ['fire', 'fighting', 'poison', 'flying', 'ghost'] };
   /** 속성 상성 배율 (굉장함 1.5 / 별로 0.7) */
   PTD.typeMul = function (atk, defTypes) {
     let m = 1;
@@ -58,6 +62,8 @@
     o.up = o.up || [80, 1.09]; o.lvBase = o.lvBase || 1; o.evolveCost = o.evolveCost || 0;
     o.radius = o.radius || 0; SP[o.id] = o; return o;
   }
+
+  PTD.addSpecies = add;
 
   // --- 이상해씨 계열 (풀 / 독 지속 피해)
   add({ id: 'bulbasaur', no: 1, name: '이상해씨', type: 'grass', rarity: 0, line: 'bulbasaur', gacha: true,
@@ -223,12 +229,13 @@
     onix:     { name: '롱스톤', types: ['rock'],             hp: 190, speed: 26, def: 6, atk: 3, reward: 14, kind: 'tank',   sprite: 'onix', scale: 1.2 },
     /* ---- 체육관 관장의 에이스 (각 스테이지 최종 보스) ---- */
     boss_onix:     { name: '롱스톤',   types: ['rock'],            hp: 900,   speed: 26, def: 5,  atk: 6,  reward: 150,  kind: 'boss', sprite: 'onix',     scale: 1.5 },
-    boss_starmie:  { name: '아쿠아스타', types: ['water', 'psychic'], hp: 2400,  speed: 34, def: 8,  atk: 7,  reward: 250,  kind: 'boss', sprite: 'starmie',  scale: 1.5 },
+    boss_starmie:  { name: '아쿠스타', types: ['water', 'psychic'], hp: 2400,  speed: 34, def: 8,  atk: 7,  reward: 250,  kind: 'boss', sprite: 'starmie',  scale: 1.5 },
     boss_raichu:   { name: '라이츄',   types: ['electric'],        hp: 3000,  speed: 34, def: 8,  atk: 7,  reward: 300,  kind: 'boss', sprite: 'raichu',   scale: 1.5 },
     boss_vileplume:{ name: '라플레시아', types: ['grass', 'poison'], hp: 7500,  speed: 24, def: 12, atk: 8,  reward: 400,  kind: 'boss', sprite: 'vileplume', scale: 1.5 },
-    boss_weezing:  { name: '또가스',   types: ['poison'],          hp: 12000, speed: 26, def: 12, atk: 9,  reward: 500,  kind: 'boss', sprite: 'weezing',  scale: 1.5 },
+    boss_weezing:  { name: '또도가스',   types: ['poison'],          hp: 12000, speed: 26, def: 12, atk: 9,  reward: 500,  kind: 'boss', sprite: 'weezing',  scale: 1.5 },
     boss_alakazam: { name: '후딘',     types: ['psychic'],         hp: 18000, speed: 34, def: 12, atk: 10, reward: 650,  kind: 'boss', sprite: 'alakazam', scale: 1.5 },
     boss_arcanine: { name: '윈디',     types: ['fire'],            hp: 28000, speed: 40, def: 15, atk: 11, reward: 800,  kind: 'boss', sprite: 'arcanine', scale: 1.5 },
+    boss_mewtwo:   { name: '뮤츠',     types: ['psychic'],        hp: 80000, speed: 32, def: 22, atk: 20, reward: 2000, kind: 'boss', sprite: 'mewtwo',   scale: 1.5 },
     boss_rhydon:   { name: '코뿌리',   types: ['rock'],            hp: 46000, speed: 26, def: 20, atk: 14, reward: 1200, kind: 'boss', sprite: 'rhydon',   scale: 1.5 }
   };
   const KIND_NAME = { normal: '일반', fast: '빠름', tank: '고체력', boss: '보스' };
@@ -239,6 +246,7 @@
      마지막 웨이브 보스는 그 체육관 관장의 에이스 포켓몬입니다.
      badge.n 은 스프라이트 id(badge1~8)와 연결됩니다.                */
   PTD.REGIONS = { kanto: { name: '관동지방', gyms: 8 } };
+  PTD.BADGE_EVENTS = [{ n: 2, tickets: 2 }, { n: 4, tickets: 3, gems: 30 }, { n: 6, tickets: 4, gems: 40 }, { n: 8, tickets: 10, gems: 100 }];
   PTD.STAGES = [
     { id: 1, region: 'kanto', name: '회색 체육관', gym: '회색시티', leader: '웅', ace: '롱스톤', gymType: 'rock',
       badge: { n: 1, name: '그레이배지', color: '#a8a8b0' }, quote: '바위처럼 단단한 방어를 뚫어 보게!',
@@ -246,7 +254,7 @@
       pool: { n: ['rattata'], f: ['pidgey'], t: ['geodude'] }, boss: 'boss_onix',
       path: [[-1, 1], [11, 1], [11, 4], [2, 4], [2, 7], [14, 7]],
       reward: { coins: 450, gems: 20, tickets: 3 }, repeat: { coins: 180, tickets: 1 } },
-    { id: 2, region: 'kanto', name: '블루 체육관', gym: '블루시티', leader: '이슬', ace: '아쿠아스타', gymType: 'water',
+    { id: 2, region: 'kanto', name: '블루 체육관', gym: '블루시티', leader: '이슬', ace: '아쿠스타', gymType: 'water',
       badge: { n: 2, name: '블루배지', color: '#4a90e0' }, quote: '내 물 포켓몬들의 파도를 막아 보라구!',
       theme: 'beach', waves: 10, lives: 20, coins: 330, hpScale: 1.7,
       pool: { n: ['rattata', 'eevee'], f: ['pidgey', 'zubat'], t: ['slowpoke'] }, boss: 'boss_starmie',
@@ -264,7 +272,7 @@
       pool: { n: ['bulbasaur', 'rattata'], f: ['pidgey', 'zubat'], t: ['ivysaur'] }, boss: 'boss_vileplume',
       path: [[-1, 4], [3, 4], [3, 1], [6, 1], [6, 7], [9, 7], [9, 1], [12, 1], [12, 9]],
       reward: { coins: 1200, gems: 30, tickets: 4 }, repeat: { coins: 430, tickets: 1 } },
-    { id: 5, region: 'kanto', name: '핑크 체육관', gym: '연분홍시티', leader: '도기', ace: '또가스', gymType: 'poison',
+    { id: 5, region: 'kanto', name: '핑크 체육관', gym: '연분홍시티', leader: '도기', ace: '또도가스', gymType: 'poison',
       badge: { n: 5, name: '핑크배지', color: '#f070b0' }, quote: '독을 품은 닌자의 기술을 보여 주마.',
       theme: 'haunted', waves: 14, lives: 20, coins: 480, hpScale: 3.8,
       pool: { n: ['gastly', 'zubat'], f: ['zubat', 'pidgey'], t: ['haunter', 'geodude'] }, boss: 'boss_weezing',
@@ -288,6 +296,12 @@
       pool: { n: ['geodude', 'eevee'], f: ['pikachu', 'pidgey'], t: ['onix', 'slowpoke'] }, boss: 'boss_rhydon',
       path: [[-1, 0], [12, 0], [12, 8], [1, 8], [1, 2], [10, 2], [10, 6], [4, 6], [4, 4], [7, 4]],
       reward: { coins: 3500, gems: 70, tickets: 6 }, repeat: { coins: 1200, tickets: 2 } }
+    ,{ id: 9, region: 'kanto', league: true, requireBadges: 8, name: '포켓몬 리그', gym: '챔피언 로드 끝', leader: '신호의 주인', ace: '뮤츠', gymType: 'psychic',
+      badge: { n: 9, name: '챔피언 증표', color: '#f0c030' }, quote: '...나는 누구지? 왜 나는 혼자지?',
+      theme: 'league', waves: 20, lives: 20, coins: 800, hpScale: 25,
+      pool: { n: ['gastly', 'eevee', 'bulbasaur'], f: ['pikachu', 'pidgey', 'zubat'], t: ['onix', 'slowpoke', 'haunter'] }, boss: 'boss_mewtwo',
+      path: [[-1, 4], [2, 4], [2, 1], [11, 1], [11, 7], [5, 7], [5, 4], [8, 4]],
+      reward: { coins: 6000, gems: 150, tickets: 10 }, repeat: { coins: 2000, tickets: 3 } }
   ];
 
   /** 웨이브 구성 자동 생성 (웨이브가 갈수록 수·체력 증가, 마지막은 보스) */
@@ -309,17 +323,9 @@
   };
 
   /* ---------------- 도감 ---------------- */
-  PTD.ENEMY_ONLY_DEX = {
-    starmie:  { no: 121, name: '아쿠아스타', types: ['water', 'psychic'], desc: '블루 체육관 관장 이슬의 에이스. 중심의 코어가 밤하늘처럼 빛난다.' },
-    vileplume:{ no: 45,  name: '라플레시아', types: ['grass', 'poison'], desc: '무지개 체육관 관장 민화의 에이스. 거대한 꽃에서 독 꽃가루를 뿌린다.' },
-    weezing:  { no: 110, name: '또가스',     types: ['poison'],          desc: '핑크 체육관 관장 도기의 에이스. 두 개의 몸이 독가스를 서로 섞는다.' },
-    alakazam: { no: 65,  name: '후딘',       types: ['psychic'],         desc: '골드 체육관 관장 초련의 에이스. 숟가락으로 강력한 염력을 증폭한다.' },
-    arcanine: { no: 59,  name: '윈디',       types: ['fire'],            desc: '크림슨 체육관 관장 강연의 에이스. 전설로 불리는 빠르고 늠름한 포켓몬.' },
-    onix:     { no: 95,  name: '롱스톤',     types: ['rock'],            desc: '회색 체육관 관장 웅의 에이스. 땅속을 파고드는 거대한 바위뱀.' },
-    rhydon:   { no: 112, name: '코뿌리',     types: ['rock'],            desc: '그린 체육관 관장 비주기의 에이스. 드릴 같은 뿔로 바위를 뚫는다.' }
-  };
+  PTD.ENEMY_ONLY_DEX = {};
   PTD.DEX_MILESTONES = [
-    { n: 5, gems: 10 }, { n: 10, tickets: 2 }, { n: 15, gems: 20 }, { n: 20, tickets: 3 }, { n: 99, gems: 50, tickets: 5 }
+    { n: 10, tickets: 2 }, { n: 25, gems: 20 }, { n: 50, tickets: 5 }, { n: 75, gems: 40 }, { n: 100, tickets: 8 }, { n: 125, gems: 60 }, { n: 151, gems: 100, tickets: 10 }
   ];
   PTD.GACHA_POOL = (function () {
     const p = [[], [], [], []];
@@ -337,5 +343,4 @@
     Object.keys(PTD.ENEMY_ONLY_DEX).forEach(function (id) { const d = PTD.ENEMY_ONLY_DEX[id]; m[id] = { id: id, no: d.no, name: d.name, types: d.types, desc: d.desc, species: false }; });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.no - b.no; });
   };
-  PTD.DEX_MILESTONES[PTD.DEX_MILESTONES.length - 1].n = PTD.dexList().length;
 })(typeof window !== 'undefined' ? window : globalThis);
