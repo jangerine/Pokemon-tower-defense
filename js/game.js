@@ -1,0 +1,153 @@
+/* ============================================================
+   game.js - 수집/뽑기/강화/상점/보상 로직 (DOM 없음)
+   ============================================================ */
+(function (g) {
+  'use strict';
+  const PTD = g.PTD, C = PTD.CFG, SP = PTD.SPECIES;
+  const S = function () { return PTD.Save.data; };
+
+  const Game = PTD.Game = {
+    /** 능력치 계산: 레벨 + 각성(★) + 전투 중 강화 단계(tier) */
+    calcStats: function (sid, lv, star, tier) {
+      const s = SP[sid]; star = star || 0; tier = tier || 0;
+      const d = Math.max(0, lv - s.lvBase);
+      let atk = s.base.atk * (1 + s.gr.atk * d), spd = s.base.spd * (1 + s.gr.spd * d), range = s.base.range + s.gr.range * d;
+      atk *= 1 + 0.12 * star; spd *= 1 + 0.04 * star; range += 0.06 * star;
+      atk *= 1 + 0.35 * tier; spd *= 1 + 0.08 * tier; range += 0.15 * tier;
+      return { atk: atk, spd: spd, range: range, dps: atk * spd };
+    },
+    maxLevel: function (sid) { return SP[sid].evolveTo ? SP[sid].evolveLv : C.MAX_LV; },
+    levelCost: function (sid, lv) {
+      const s = SP[sid]; return Math.max(10, Math.round(s.up[0] * Math.pow(s.up[1], lv - s.lvBase) / 5) * 5);
+    },
+    starCost: function (star) { return star + 1; },
+    isOwned: function (id) { return !!S().owned[id]; },
+    ownedInLine: function (id) {
+      const line = SP[id].line, o = S().owned; return Object.keys(o).filter(function (k) { return SP[k].line === line; })[0] || null;
+    },
+    registerDex: function (id, kind) {
+      const d = S().dex; if (kind === 'own') { d[id] = 'own'; } else if (!d[id]) { d[id] = 'seen'; }
+    },
+    dexCount: function () { const d = S().dex; return Object.keys(d).filter(function (k) { return d[k] === 'own' || d[k] === 'seen'; }).length; },
+
+    levelUp: function (id) {
+      const e = S().owned[id]; if (!e) return { ok: false, reason: '보유하지 않은 포켓몬입니다.' };
+      if (e.lv >= Game.maxLevel(id)) return { ok: false, reason: SP[id].evolveTo ? '진화가 필요합니다.' : '최대 레벨입니다.' };
+      const cost = Game.levelCost(id, e.lv); if (S().coins < cost) return { ok: false, reason: '코인이 부족합니다.' };
+      S().coins -= cost; e.lv++; PTD.Save.commit(); return { ok: true, lv: e.lv, cost: cost };
+    },
+    starUp: function (id) {
+      const e = S().owned[id]; if (!e) return { ok: false, reason: '보유하지 않은 포켓몬입니다.' };
+      if (e.star >= C.MAX_STAR) return { ok: false, reason: '이미 최대 각성입니다.' };
+      const need = Game.starCost(e.star); if (e.dupes < need) return { ok: false, reason: '중복 포켓몬이 부족합니다.' };
+      e.dupes -= need; e.star++; PTD.Save.commit(); return { ok: true, star: e.star };
+    },
+    canEvolve: function (id) { const s = SP[id], e = S().owned[id]; return !!(s && e && s.evolveTo && e.lv >= s.evolveLv); },
+    evolve: function (id) {
+      const s = SP[id], e = S().owned[id];
+      if (!e || !s.evolveTo) return { ok: false, reason: '진화할 수 없습니다.' };
+      if (e.lv < s.evolveLv) return { ok: false, reason: 'Lv.' + s.evolveLv + '이 필요합니다.' };
+      if (S().coins < s.evolveCost) return { ok: false, reason: '코인이 부족합니다.' };
+      S().coins -= s.evolveCost;
+      const to = s.evolveTo; S().owned[to] = { lv: e.lv, dupes: e.dupes, star: e.star }; delete S().owned[id];
+      S().team = S().team.map(function (t) { return t === id ? to : t; });
+      Game.registerDex(to, 'own'); PTD.Save.commit(true); return { ok: true, to: to };
+    },
+    toggleTeam: function (id) {
+      const t = S().team, i = t.indexOf(id);
+      if (i >= 0) { if (t.length <= 1) return { ok: false, reason: '최소 1마리는 편성해야 합니다.' }; t.splice(i, 1); }
+      else { if (t.length >= C.MAX_TEAM) return { ok: false, reason: '편성은 최대 ' + C.MAX_TEAM + '마리입니다.' }; if (!S().owned[id]) return { ok: false, reason: '보유하지 않은 포켓몬입니다.' }; t.push(id); }
+      PTD.Save.commit(); return { ok: true };
+    },
+    teamEntries: function () {
+      const o = S().owned; return S().team.filter(function (id) { return o[id]; }).map(function (id) { return { sid: id, lv: o[id].lv, star: o[id].star }; });
+    },
+
+    /* ---------- 뽑기 ---------- */
+    rollRarity: function (forceLegend) {
+      if (forceLegend) return 3;
+      let r = Math.random() * 100, acc = 0;
+      for (let i = 0; i < PTD.RARITY.length; i++) { acc += PTD.RARITY[i].rate; if (r < acc) return i; }
+      return 0;
+    },
+    /** n회 뽑기. 티켓 부족 시 null */
+    pull: function (n) {
+      const d = S(); if (d.tickets < n) return null;
+      d.tickets -= n; const res = [];
+      for (let i = 0; i < n; i++) {
+        d.pity++; d.pulls++;
+        const legend = d.pity >= C.GACHA_PITY;
+        let rar = Game.rollRarity(legend); if (rar === 3) d.pity = 0;
+        if (n >= 10 && i === n - 1 && !res.some(function (r) { return r.rarity >= 1; }) && rar < 1) rar = 1; // 10연 희귀 이상 1마리 보장
+        const pool = PTD.GACHA_POOL[rar]; const id = pool[Math.floor(Math.random() * pool.length)];
+        res.push(Object.assign({ id: id, rarity: rar }, Game.addSpecies(id)));
+      }
+      PTD.Save.commit(true); return res;
+    },
+    /** 포켓몬 획득 처리 (신규 / 중복 → 조각 or 코인) */
+    addSpecies: function (id) {
+      const d = S(), have = Game.ownedInLine(id);
+      if (!have) { d.owned[id] = { lv: 1, dupes: 0, star: 0 }; Game.registerDex(id, 'own'); return { isNew: true, dupe: 0, coins: 0 }; }
+      const e = d.owned[have];
+      if (e.star >= C.MAX_STAR && e.dupes >= Game.starCost(C.MAX_STAR - 1)) { // 더 이상 쓸 곳이 없으면 코인으로 환산
+        const c = 250 * (SP[id].rarity + 1); d.coins += c; return { isNew: false, dupe: 0, coins: c, into: have };
+      }
+      e.dupes++; return { isNew: false, dupe: 1, coins: 0, into: have };
+    },
+
+    /* ---------- 상점 ---------- */
+    SHOP: [
+      { id: 't1',  name: '뽑기권 1장',  desc: '보석으로 교환',  cost: { gems: 10 },  give: { tickets: 1 } },
+      { id: 't10', name: '뽑기권 10장', desc: '보석 10% 할인', cost: { gems: 90 },  give: { tickets: 10 } },
+      { id: 'c500',  name: '코인 주머니', desc: '코인 500',    cost: { gems: 5 },   give: { coins: 500 } },
+      { id: 'c3000', name: '코인 상자',   desc: '코인 3,000',  cost: { gems: 25 },  give: { coins: 3000 } },
+      { id: 'tc1', name: '뽑기권 1장',    desc: '코인으로 교환', cost: { coins: 2000 }, give: { tickets: 1 } },
+      { id: 'tc5', name: '뽑기권 5장',    desc: '코인으로 교환 (10% 할인)', cost: { coins: 9000 }, give: { tickets: 5 } }
+    ],
+    buy: function (itemId) {
+      const it = Game.SHOP.filter(function (x) { return x.id === itemId; })[0]; if (!it) return { ok: false, reason: '없는 상품입니다.' };
+      const d = S();
+      for (const k in it.cost) if (d[k] < it.cost[k]) return { ok: false, reason: (k === 'gems' ? '보석' : '코인') + '이 부족합니다.' };
+      for (const k in it.cost) d[k] -= it.cost[k];
+      for (const k in it.give) d[k] += it.give[k];
+      PTD.Save.commit(true); return { ok: true, item: it };
+    },
+    today: function () { const t = new Date(); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); },
+    canClaimDaily: function () { return S().daily !== Game.today(); },
+    claimDaily: function () {
+      if (!Game.canClaimDaily()) return { ok: false, reason: '오늘은 이미 받았습니다.' };
+      const d = S(); d.daily = Game.today(); d.coins += 300; d.tickets += 1; d.gems += 5; PTD.Save.commit(true);
+      return { ok: true, coins: 300, tickets: 1, gems: 5 };
+    },
+    REVIVE_COST: 30,
+    dexReward: function (idx) {
+      const m = PTD.DEX_MILESTONES[idx], d = S(); if (!m) return { ok: false };
+      if (d.dexClaimed[m.n]) return { ok: false, reason: '이미 받았습니다.' };
+      if (Game.dexCount() < m.n) return { ok: false, reason: '도감 등록이 부족합니다.' };
+      d.dexClaimed[m.n] = true; d.gems += m.gems || 0; d.tickets += m.tickets || 0; PTD.Save.commit(true); return { ok: true, m: m };
+    },
+
+    /* ---------- 스테이지 ---------- */
+    isUnlocked: function (stageId) { return stageId <= 1 || !!(S().stages[stageId - 1] && S().stages[stageId - 1].cleared); },
+    /** 전투 종료 후 보상 지급 */
+    finishBattle: function (stage, b) {
+      const d = S(), won = b.state === 'won';
+      const prev = d.stages[stage.id] || { cleared: false, stars: 0 };
+      const first = !prev.cleared;
+      let coins = Math.floor(b.stats.coinsEarned * C.COIN_CONVERT), tickets = b.stats.bossKills, gems = 0, stars = 0, newStars = 0;
+      if (won) {
+        const ratio = b.lives / b.maxLives; stars = ratio >= 0.9 ? 3 : ratio >= 0.5 ? 2 : 1;
+        coins += first ? stage.reward.coins : stage.repeat.coins;
+        tickets += first ? stage.reward.tickets : stage.repeat.tickets;
+        gems += first ? stage.reward.gems : 0;
+        newStars = Math.max(0, stars - prev.stars); gems += newStars * 5;
+        d.stages[stage.id] = { cleared: true, stars: Math.max(prev.stars, stars) };
+        d.stats.wins++;
+      }
+      d.stats.battles++; d.stats.kills += b.stats.kills;
+      d.coins += coins; d.tickets += tickets; d.gems += gems;
+      PTD.Save.commit(true);
+      return { won: won, coins: coins, tickets: tickets, gems: gems, stars: stars, first: first && won, newStars: newStars };
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
