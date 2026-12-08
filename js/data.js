@@ -210,40 +210,84 @@
     rattata:  { name: '꼬렛',   types: ['normal'],           hp: 30,  speed: 44, def: 0, atk: 1, reward: 4,  kind: 'normal', sprite: 'rattata' },
     pidgey:   { name: '구구',   types: ['flying'],           hp: 22,  speed: 72, def: 0, atk: 1, reward: 5,  kind: 'fast',   sprite: 'pidgey' },
     zubat:    { name: '주뱃',   types: ['poison', 'flying'], hp: 26,  speed: 80, def: 0, atk: 1, reward: 5,  kind: 'fast',   sprite: 'zubat' },
+    pikachu:  { name: '피카츄', types: ['electric'],         hp: 28,  speed: 84, def: 0, atk: 1, reward: 6,  kind: 'fast',   sprite: 'pikachu' },
+    eevee:    { name: '이브이', types: ['normal'],           hp: 42,  speed: 56, def: 1, atk: 1, reward: 6,  kind: 'normal', sprite: 'eevee' },
     gastly:   { name: '고오스', types: ['ghost', 'poison'],  hp: 48,  speed: 56, def: 1, atk: 1, reward: 7,  kind: 'normal', sprite: 'gastly' },
+    bulbasaur:{ name: '이상해씨', types: ['grass', 'poison'], hp: 46,  speed: 48, def: 1, atk: 1, reward: 6,  kind: 'normal', sprite: 'bulbasaur' },
+    charmander:{ name: '파이리', types: ['fire'],             hp: 44,  speed: 52, def: 1, atk: 1, reward: 6,  kind: 'normal', sprite: 'charmander' },
     geodude:  { name: '꼬마돌', types: ['rock'],             hp: 85,  speed: 30, def: 4, atk: 2, reward: 8,  kind: 'tank',   sprite: 'geodude' },
     slowpoke: { name: '야돈',   types: ['water', 'psychic'], hp: 140, speed: 24, def: 2, atk: 2, reward: 10, kind: 'tank',   sprite: 'slowpoke' },
-    boss_onix:     { name: '롱스톤',   types: ['rock'],           hp: 900,   speed: 26, def: 5,  atk: 6,  reward: 150,  kind: 'boss', sprite: 'onix',     scale: 1.5 },
-    boss_snorlax:  { name: '잠만보',   types: ['normal'],         hp: 3200,  speed: 22, def: 8,  atk: 7,  reward: 250,  kind: 'boss', sprite: 'snorlax',  scale: 1.5 },
-    boss_gyarados: { name: '갸라도스', types: ['water', 'flying'], hp: 5500,  speed: 30, def: 10, atk: 8,  reward: 400,  kind: 'boss', sprite: 'gyarados', scale: 1.5 },
-    boss_gengar:   { name: '팬텀',     types: ['ghost', 'poison'], hp: 11500, speed: 34, def: 12, atk: 9,  reward: 600,  kind: 'boss', sprite: 'gengar',   scale: 1.5 },
-    boss_mewtwo:   { name: '뮤츠',     types: ['psychic'],        hp: 24000, speed: 32, def: 14, atk: 12, reward: 1000, kind: 'boss', sprite: 'mewtwo',   scale: 1.5 }
+    ivysaur:  { name: '이상해풀', types: ['grass', 'poison'], hp: 130, speed: 28, def: 3, atk: 2, reward: 10, kind: 'tank',   sprite: 'ivysaur' },
+    haunter:  { name: '고우스트', types: ['ghost', 'poison'], hp: 120, speed: 34, def: 3, atk: 2, reward: 10, kind: 'tank',   sprite: 'haunter' },
+    charmeleon:{ name: '리자드', types: ['fire'],             hp: 125, speed: 32, def: 3, atk: 2, reward: 10, kind: 'tank',   sprite: 'charmeleon' },
+    onix:     { name: '롱스톤', types: ['rock'],             hp: 190, speed: 26, def: 6, atk: 3, reward: 14, kind: 'tank',   sprite: 'onix', scale: 1.2 },
+    /* ---- 체육관 관장의 에이스 (각 스테이지 최종 보스) ---- */
+    boss_onix:     { name: '롱스톤',   types: ['rock'],            hp: 900,   speed: 26, def: 5,  atk: 6,  reward: 150,  kind: 'boss', sprite: 'onix',     scale: 1.5 },
+    boss_starmie:  { name: '아쿠아스타', types: ['water', 'psychic'], hp: 2400,  speed: 34, def: 8,  atk: 7,  reward: 250,  kind: 'boss', sprite: 'starmie',  scale: 1.5 },
+    boss_raichu:   { name: '라이츄',   types: ['electric'],        hp: 3000,  speed: 34, def: 8,  atk: 7,  reward: 300,  kind: 'boss', sprite: 'raichu',   scale: 1.5 },
+    boss_vileplume:{ name: '라플레시아', types: ['grass', 'poison'], hp: 7500,  speed: 24, def: 12, atk: 8,  reward: 400,  kind: 'boss', sprite: 'vileplume', scale: 1.5 },
+    boss_weezing:  { name: '또가스',   types: ['poison'],          hp: 12000, speed: 26, def: 12, atk: 9,  reward: 500,  kind: 'boss', sprite: 'weezing',  scale: 1.5 },
+    boss_alakazam: { name: '후딘',     types: ['psychic'],         hp: 18000, speed: 34, def: 12, atk: 10, reward: 650,  kind: 'boss', sprite: 'alakazam', scale: 1.5 },
+    boss_arcanine: { name: '윈디',     types: ['fire'],            hp: 28000, speed: 40, def: 15, atk: 11, reward: 800,  kind: 'boss', sprite: 'arcanine', scale: 1.5 },
+    boss_rhydon:   { name: '코뿌리',   types: ['rock'],            hp: 46000, speed: 26, def: 20, atk: 14, reward: 1200, kind: 'boss', sprite: 'rhydon',   scale: 1.5 }
   };
   const KIND_NAME = { normal: '일반', fast: '빠름', tank: '고체력', boss: '보스' };
   PTD.KIND_NAME = KIND_NAME;
 
-  /* ---------------- 스테이지 ---------------- */
+  /* ---------------- 스테이지 = 체육관 ----------------
+     지역(region)별 체육관 8개. 클리어하면 배지(badge)를 얻고,
+     마지막 웨이브 보스는 그 체육관 관장의 에이스 포켓몬입니다.
+     badge.n 은 스프라이트 id(badge1~8)와 연결됩니다.                */
+  PTD.REGIONS = { kanto: { name: '관동지방', gyms: 8 } };
   PTD.STAGES = [
-    { id: 1, name: '1번 도로', sub: '푸른 풀숲', theme: 'grass', waves: 10, lives: 20, coins: 280, hpScale: 1.0,
+    { id: 1, region: 'kanto', name: '회색 체육관', gym: '회색시티', leader: '웅', ace: '롱스톤', gymType: 'rock',
+      badge: { n: 1, name: '그레이배지', color: '#a8a8b0' }, quote: '바위처럼 단단한 방어를 뚫어 보게!',
+      theme: 'rock', waves: 10, lives: 20, coins: 280, hpScale: 1.0,
       pool: { n: ['rattata'], f: ['pidgey'], t: ['geodude'] }, boss: 'boss_onix',
       path: [[-1, 1], [11, 1], [11, 4], [2, 4], [2, 7], [14, 7]],
       reward: { coins: 450, gems: 20, tickets: 3 }, repeat: { coins: 180, tickets: 1 } },
-    { id: 2, name: '달빛 동굴', sub: '어두운 지하 터널', theme: 'cave', waves: 12, lives: 20, coins: 340, hpScale: 1.6,
-      pool: { n: ['rattata', 'zubat'], f: ['zubat'], t: ['geodude'] }, boss: 'boss_snorlax',
+    { id: 2, region: 'kanto', name: '블루 체육관', gym: '블루시티', leader: '이슬', ace: '아쿠아스타', gymType: 'water',
+      badge: { n: 2, name: '블루배지', color: '#4a90e0' }, quote: '내 물 포켓몬들의 파도를 막아 보라구!',
+      theme: 'beach', waves: 10, lives: 20, coins: 330, hpScale: 1.7,
+      pool: { n: ['rattata', 'eevee'], f: ['pidgey', 'zubat'], t: ['slowpoke'] }, boss: 'boss_starmie',
       path: [[3, -1], [3, 6], [7, 6], [7, 2], [10, 2], [10, 7], [14, 7]],
-      reward: { coins: 700, gems: 25, tickets: 3 }, repeat: { coins: 260, tickets: 1 } },
-    { id: 3, name: '푸른 해변', sub: '파도가 치는 모래사장', theme: 'beach', waves: 12, lives: 20, coins: 400, hpScale: 2.1,
-      pool: { n: ['rattata', 'slowpoke'], f: ['pidgey', 'zubat'], t: ['slowpoke', 'geodude'] }, boss: 'boss_gyarados',
-      path: [[-1, 1], [12, 1], [12, 7], [1, 7], [1, 3], [9, 3], [9, 5], [5, 5]],
-      reward: { coins: 1000, gems: 30, tickets: 4 }, repeat: { coins: 360, tickets: 1 } },
-    { id: 4, name: '유령의 탑', sub: '으스스한 보랏빛 묘지', theme: 'haunted', waves: 15, lives: 20, coins: 460, hpScale: 7.0,
-      pool: { n: ['gastly', 'rattata'], f: ['zubat', 'gastly'], t: ['geodude', 'slowpoke'] }, boss: 'boss_gengar',
+      reward: { coins: 650, gems: 25, tickets: 3 }, repeat: { coins: 240, tickets: 1 } },
+    { id: 3, region: 'kanto', name: '갈색 체육관', gym: '갈색시티', leader: '마티스', ace: '라이츄', gymType: 'electric',
+      badge: { n: 3, name: '오렌지배지', color: '#f09030' }, quote: '전기의 힘 앞에선 누구든 찌릿하지!',
+      theme: 'city', waves: 12, lives: 20, coins: 380, hpScale: 1.6,
+      pool: { n: ['rattata', 'eevee'], f: ['pikachu', 'pidgey'], t: ['geodude'] }, boss: 'boss_raichu',
+      path: [[-1, 2], [5, 2], [5, 6], [9, 6], [9, 2], [13, 2], [13, 9]],
+      reward: { coins: 900, gems: 25, tickets: 3 }, repeat: { coins: 330, tickets: 1 } },
+    { id: 4, region: 'kanto', name: '무지개 체육관', gym: '무지개시티', leader: '민화', ace: '라플레시아', gymType: 'grass',
+      badge: { n: 4, name: '레인보배지', color: '#58c858' }, quote: '꽃향기에 취해 쓰러져도 몰라요~',
+      theme: 'grass', waves: 12, lives: 20, coins: 430, hpScale: 2.6,
+      pool: { n: ['bulbasaur', 'rattata'], f: ['pidgey', 'zubat'], t: ['ivysaur'] }, boss: 'boss_vileplume',
       path: [[-1, 4], [3, 4], [3, 1], [6, 1], [6, 7], [9, 7], [9, 1], [12, 1], [12, 9]],
-      reward: { coins: 1500, gems: 40, tickets: 4 }, repeat: { coins: 520, tickets: 2 } },
-    { id: 5, name: '챔피언 로드', sub: '마지막 시련의 화산길', theme: 'volcano', waves: 15, lives: 20, coins: 520, hpScale: 13.0,
-      pool: { n: ['gastly', 'pidgey'], f: ['zubat', 'pidgey'], t: ['slowpoke', 'geodude'] }, boss: 'boss_mewtwo',
+      reward: { coins: 1200, gems: 30, tickets: 4 }, repeat: { coins: 430, tickets: 1 } },
+    { id: 5, region: 'kanto', name: '핑크 체육관', gym: '연분홍시티', leader: '도기', ace: '또가스', gymType: 'poison',
+      badge: { n: 5, name: '핑크배지', color: '#f070b0' }, quote: '독을 품은 닌자의 기술을 보여 주마.',
+      theme: 'haunted', waves: 14, lives: 20, coins: 480, hpScale: 3.8,
+      pool: { n: ['gastly', 'zubat'], f: ['zubat', 'pidgey'], t: ['haunter', 'geodude'] }, boss: 'boss_weezing',
+      path: [[-1, 1], [12, 1], [12, 7], [1, 7], [1, 3], [9, 3], [9, 5], [5, 5]],
+      reward: { coins: 1600, gems: 35, tickets: 4 }, repeat: { coins: 560, tickets: 2 } },
+    { id: 6, region: 'kanto', name: '골드 체육관', gym: '노랑시티', leader: '초련', ace: '후딘', gymType: 'psychic',
+      badge: { n: 6, name: '골드배지', color: '#e8b830' }, quote: '...당신이 올 줄 알고 있었어.',
+      theme: 'psychic', waves: 14, lives: 20, coins: 540, hpScale: 5.5,
+      pool: { n: ['gastly', 'eevee'], f: ['pikachu', 'zubat'], t: ['haunter', 'slowpoke'] }, boss: 'boss_alakazam',
+      path: [[-1, 7], [2, 7], [2, 2], [5, 2], [5, 6], [8, 6], [8, 2], [11, 2], [11, 7], [14, 7]],
+      reward: { coins: 2100, gems: 40, tickets: 4 }, repeat: { coins: 720, tickets: 2 } },
+    { id: 7, region: 'kanto', name: '크림슨 체육관', gym: '쌍둥이섬', leader: '강연', ace: '윈디', gymType: 'fire',
+      badge: { n: 7, name: '크림슨배지', color: '#e84820' }, quote: '활활 타오르는 열기에 녹아 버려라!',
+      theme: 'volcano', waves: 15, lives: 20, coins: 600, hpScale: 10,
+      pool: { n: ['charmander', 'rattata'], f: ['pidgey', 'zubat'], t: ['charmeleon', 'geodude'] }, boss: 'boss_arcanine',
       path: [[-1, 8], [1, 8], [1, 1], [4, 1], [4, 6], [7, 6], [7, 1], [10, 1], [10, 6], [14, 6]],
-      reward: { coins: 2400, gems: 60, tickets: 6 }, repeat: { coins: 800, tickets: 2 } }
+      reward: { coins: 2700, gems: 50, tickets: 5 }, repeat: { coins: 900, tickets: 2 } },
+    { id: 8, region: 'kanto', name: '그린 체육관', gym: '상록시티', leader: '비주기', ace: '코뿌리', gymType: 'rock',
+      badge: { n: 8, name: '그린배지', color: '#48a048' }, quote: '여기까지 온 걸 후회하게 해 주지.',
+      theme: 'earth', waves: 15, lives: 20, coins: 660, hpScale: 26,
+      pool: { n: ['geodude', 'eevee'], f: ['pikachu', 'pidgey'], t: ['onix', 'slowpoke'] }, boss: 'boss_rhydon',
+      path: [[-1, 0], [12, 0], [12, 8], [1, 8], [1, 2], [10, 2], [10, 6], [4, 6], [4, 4], [7, 4]],
+      reward: { coins: 3500, gems: 70, tickets: 6 }, repeat: { coins: 1200, tickets: 2 } }
   ];
 
   /** 웨이브 구성 자동 생성 (웨이브가 갈수록 수·체력 증가, 마지막은 보스) */
@@ -266,10 +310,16 @@
 
   /* ---------------- 도감 ---------------- */
   PTD.ENEMY_ONLY_DEX = {
-    onix: { no: 95, name: '롱스톤', types: ['rock'], desc: '땅속을 파고드는 거대한 바위뱀. 1번 도로를 가로막는 보스.' }
+    starmie:  { no: 121, name: '아쿠아스타', types: ['water', 'psychic'], desc: '블루 체육관 관장 이슬의 에이스. 중심의 코어가 밤하늘처럼 빛난다.' },
+    vileplume:{ no: 45,  name: '라플레시아', types: ['grass', 'poison'], desc: '무지개 체육관 관장 민화의 에이스. 거대한 꽃에서 독 꽃가루를 뿌린다.' },
+    weezing:  { no: 110, name: '또가스',     types: ['poison'],          desc: '핑크 체육관 관장 도기의 에이스. 두 개의 몸이 독가스를 서로 섞는다.' },
+    alakazam: { no: 65,  name: '후딘',       types: ['psychic'],         desc: '골드 체육관 관장 초련의 에이스. 숟가락으로 강력한 염력을 증폭한다.' },
+    arcanine: { no: 59,  name: '윈디',       types: ['fire'],            desc: '크림슨 체육관 관장 강연의 에이스. 전설로 불리는 빠르고 늠름한 포켓몬.' },
+    onix:     { no: 95,  name: '롱스톤',     types: ['rock'],            desc: '회색 체육관 관장 웅의 에이스. 땅속을 파고드는 거대한 바위뱀.' },
+    rhydon:   { no: 112, name: '코뿌리',     types: ['rock'],            desc: '그린 체육관 관장 비주기의 에이스. 드릴 같은 뿔로 바위를 뚫는다.' }
   };
   PTD.DEX_MILESTONES = [
-    { n: 5, gems: 10 }, { n: 10, tickets: 2 }, { n: 15, gems: 20 }, { n: 20, tickets: 3 }, { n: 28, gems: 50, tickets: 5 }
+    { n: 5, gems: 10 }, { n: 10, tickets: 2 }, { n: 15, gems: 20 }, { n: 20, tickets: 3 }, { n: 99, gems: 50, tickets: 5 }
   ];
   PTD.GACHA_POOL = (function () {
     const p = [[], [], [], []];
@@ -287,4 +337,5 @@
     Object.keys(PTD.ENEMY_ONLY_DEX).forEach(function (id) { const d = PTD.ENEMY_ONLY_DEX[id]; m[id] = { id: id, no: d.no, name: d.name, types: d.types, desc: d.desc, species: false }; });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.no - b.no; });
   };
+  PTD.DEX_MILESTONES[PTD.DEX_MILESTONES.length - 1].n = PTD.dexList().length;
 })(typeof window !== 'undefined' ? window : globalThis);
