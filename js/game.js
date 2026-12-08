@@ -128,13 +128,15 @@
     },
 
     /* ---------- 스테이지 ---------- */
+    badgeCount: function () { return Object.keys(S().badges).length; },
+    hasBadge: function (stageId) { return !!S().badges[stageId]; },
     isUnlocked: function (stageId) { return stageId <= 1 || !!(S().stages[stageId - 1] && S().stages[stageId - 1].cleared); },
     /** 전투 종료 후 보상 지급 */
     finishBattle: function (stage, b) {
       const d = S(), won = b.state === 'won';
       const prev = d.stages[stage.id] || { cleared: false, stars: 0 };
       const first = !prev.cleared;
-      let coins = Math.floor(b.stats.coinsEarned * C.COIN_CONVERT), tickets = b.stats.bossKills, gems = 0, stars = 0, newStars = 0;
+      let coins = Math.floor(b.stats.coinsEarned * C.COIN_CONVERT), tickets = b.stats.bossKills, gems = 0, stars = 0, newStars = 0, badge = null;
       if (won) {
         const ratio = b.lives / b.maxLives; stars = ratio >= 0.9 ? 3 : ratio >= 0.5 ? 2 : 1;
         coins += first ? stage.reward.coins : stage.repeat.coins;
@@ -143,11 +145,12 @@
         newStars = Math.max(0, stars - prev.stars); gems += newStars * 5;
         d.stages[stage.id] = { cleared: true, stars: Math.max(prev.stars, stars) };
         d.stats.wins++;
+        if (!d.badges[stage.id]) { d.badges[stage.id] = true; badge = stage.badge; }
       }
       d.stats.battles++; d.stats.kills += b.stats.kills;
       d.coins += coins; d.tickets += tickets; d.gems += gems;
       PTD.Save.commit(true);
-      return { won: won, coins: coins, tickets: tickets, gems: gems, stars: stars, first: first && won, newStars: newStars };
+      return { won: won, coins: coins, tickets: tickets, gems: gems, stars: stars, first: first && won, newStars: newStars, badge: badge };
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
