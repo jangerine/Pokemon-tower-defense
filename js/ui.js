@@ -69,11 +69,18 @@
   /* ---------- 스테이지 선택 ---------- */
   function badgeCase() {
     const d = D(), cnt = Game.badgeCount(), R = PTD.REGIONS.kanto;
-    const slots = PTD.STAGES.map(function (s) {
+    const slots = PTD.STAGES.filter(function (s) { return !s.league; }).map(function (s) {
       const has = !!d.badges[s.id];
       return '<div class="bslot ' + (has ? 'has' : '') + '" title="' + esc(s.badge.name) + '">' + spr('badge' + s.badge.n, 30, has ? '' : 'sil') + '<small>' + (has ? esc(s.badge.name.replace('배지', '')) : '?') + '</small></div>';
     }).join('');
-    return '<div class="win bcase"><div class="bc-h"><b>' + R.name + ' 체육관 도전</b><span>배지 ' + cnt + ' / ' + PTD.STAGES.length + '</span></div><div class="bslots">' + slots + '</div></div>';
+    return '<div class="win bcase"><div class="bc-h"><b>' + R.name + ' 체육관 도전</b><span>배지 ' + cnt + ' / ' + R.gyms + '</span></div><div class="bslots">' + slots + '</div>' + badgeEvents() +
+      '<div class="bc-f"><button class="btn xs" data-act="replay" data-k="prologue">프롤로그 다시 보기</button>' + (Game.storySeen('s9post') ? '<button class="btn xs" data-act="replay" data-k="epilogue">에필로그 다시 보기</button>' : '') + '</div></div>';
+  }
+  function badgeEvents() {
+    return '<div class="bevents"><b class="bev-h">배지 수집 이벤트</b>' + Game.badgeEvents().map(function (e) {
+      const rew = (e.tickets ? ico('ticket') + e.tickets + ' ' : '') + (e.gems ? ico('gem') + e.gems + ' ' : '') + (e.coins ? ico('coin') + fmt(e.coins) : '');
+      return '<button class="bev ' + (e.claimed ? 'done' : e.ready ? 'ready' : '') + '" data-act="bclaim" data-n="' + e.n + '"><span>배지 ' + e.n + '개</span><em>' + rew + '</em><small>' + (e.claimed ? '받음' : e.ready ? '받기!' : Game.badgeCount() + '/' + e.n) + '</small></button>';
+    }).join('') + '<p class="mut">배지 8개를 모두 모으면 <b>포켓몬 리그</b>가 열립니다.</p></div>';
   }
   function rStages() {
     const d = D();
@@ -82,18 +89,18 @@
       const stars = [1, 2, 3].map(function (i) { return '<i class="ico star' + (i <= st.stars ? '' : ' off') + '"></i>'; }).join('');
       return '<div class="win card stage ' + (un ? '' : 'locked') + '" data-act="' + (un ? 'stage' : 'locked') + '" data-id="' + s.id + '">' +
         '<canvas class="prev" data-stage="' + s.id + '"></canvas>' +
-        '<div class="s-info"><div class="s-no">GYM ' + s.id + ' · ' + esc(s.gym) + '</div><h3>' + esc(s.name) + '</h3><p>관장 <b>' + esc(s.leader) + '</b> · ' + (PTD.TYPES[s.gymType] ? PTD.TYPES[s.gymType].n : '') + ' 타입</p>' +
+        '<div class="s-info"><div class="s-no">' + (s.league ? 'LEAGUE' : 'GYM ' + s.id) + ' · ' + esc(s.gym) + '</div><h3>' + esc(s.name) + '</h3><p>' + (s.league ? '신호의 주인' : '관장 <b>' + esc(s.leader) + '</b>') + ' · ' + (PTD.TYPES[s.gymType] ? PTD.TYPES[s.gymType].n : '') + ' 타입</p>' +
         '<div class="s-row">' + spr(boss.sprite, 36) + '<span>에이스 <b>' + esc(s.ace) + '</b><br>웨이브 ' + s.waves + '</span><span class="sbadge' + (has ? '' : ' no') + '">' + spr('badge' + s.badge.n, 28, has ? '' : 'sil') + '</span></div>' +
         '<div class="stars">' + stars + '</div>' +
         '<div class="s-rew">' + ico('coin') + fmt(st.cleared ? s.repeat.coins : s.reward.coins) + ' ' + ico('ticket') + (st.cleared ? s.repeat.tickets : s.reward.tickets) + (st.cleared ? '' : ' ' + ico('gem') + s.reward.gems) + (has ? '' : ' · ' + esc(s.badge.name)) + '</div></div>' +
-        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + esc(PTD.STAGES[s.id - 2].name) + ' 클리어 필요</span></div>') + '</div>';
+        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + (s.league ? '배지 ' + s.requireBadges + '개 필요 (' + Game.badgeCount() + '/' + s.requireBadges + ')' : esc(PTD.STAGES[s.id - 2].name) + ' 클리어 필요') + '</span></div>') + '</div>';
     }).join('') + '</div>';
   }
   UI.teamSel = [];
   function teamModal(stageId) {
     const d = D(); UI.teamSel = d.team.filter(function (id) { return d.owned[id]; }).slice(); UI.teamStage = stageId;
     const st = PTD.STAGES[stageId - 1];
-    UI.modal('<h3>' + esc(st.name) + ' - 관장 ' + esc(st.leader) + '</h3><p class="quote">"' + esc(st.quote) + '"</p><p class="mut">에이스 ' + esc(st.ace) + '을(를) 쓰러뜨리면 ' + esc(st.badge.name) + '를 얻습니다. 최대 ' + C.MAX_TEAM + '마리까지 선택하세요. 전투 중 같은 포켓몬을 최대 ' + C.MAX_COPIES + '번 배치할 수 있습니다.</p><div id="teamBox"></div>', 'wide');
+    UI.modal('<h3>' + esc(st.name) + ' - 관장 ' + esc(st.leader) + '</h3><p class="quote">"' + esc(st.quote) + '"</p><p class="mut">에이스 ' + esc(st.ace) + '을(를) 쓰러뜨리면 ' + esc(st.badge.name) + (st.league ? '(을)를 얻고 이야기가 마무리됩니다.' : '를 얻습니다.') + ' 최대 ' + C.MAX_TEAM + '마리까지 선택하세요. 전투 중 같은 포켓몬을 최대 ' + C.MAX_COPIES + '번 배치할 수 있습니다.</p><div class="btnrow rp"><button class="btn xs" data-act="replay" data-k="s' + stageId + 'pre" data-keep="1">스토리 보기</button>' + (Game.storySeen('s' + stageId + 'post') ? '<button class="btn xs" data-act="replay" data-k="s' + stageId + 'post" data-keep="1">클리어 스토리</button>' : '') + '</div><div id="teamBox"></div>', 'wide');
     renderTeamBox();
   }
   function renderTeamBox() {
@@ -138,8 +145,10 @@
     const lvCost = canLv ? Game.levelCost(id, e.lv) : 0, starNeed = e.star < C.MAX_STAR ? Game.starCost(e.star) : 0;
     let evo = '';
     if (s.evolveTo) {
-      const to = SP[s.evolveTo], ready = e.lv >= s.evolveLv;
-      evo = '<button class="btn gold ' + (ready && d.coins >= s.evolveCost ? '' : 'dim') + '" data-act="mevolve" data-id="' + id + '">진화 → ' + esc(to.name) + ' ' + (ready ? ico('coin') + fmt(s.evolveCost) : '(Lv.' + s.evolveLv + ')') + '</button>';
+      const ready = e.lv >= s.evolveLv;
+      evo = Game.evoTargets(id).map(function (t) {
+        return '<button class="btn gold ' + (ready && d.coins >= s.evolveCost ? '' : 'dim') + '" data-act="mevolve" data-id="' + id + '" data-to="' + t + '">진화 → ' + esc(SP[t].name) + (d.owned[t] ? ' (합체)' : '') + ' ' + (ready ? ico('coin') + fmt(s.evolveCost) : '(Lv.' + s.evolveLv + ')') + '</button>';
+      }).join('');
     }
     const inT = d.team.indexOf(id) >= 0;
     return '<div class="dhead">' + spr(id, 96) + '<div><h3>' + esc(s.name) + '</h3><div>' + tchip(s.type) + ' <span class="rtag" style="background:' + rar(id).color + '">' + rar(id).name + '</span></div><div class="stars">' + stars.join('') + '</div><div class="mut">No.' + s.no + '</div></div></div>' +
@@ -169,13 +178,23 @@
   function rGacha() {
     const d = D(), left = Math.max(0, C.GACHA_PITY - d.pity);
     const rows = PTD.RARITY.map(function (r) {
-      const pool = PTD.GACHA_POOL[r.id];
-      return '<div class="rrow"><span class="rtag" style="background:' + r.color + '">' + r.name + '</span><b>' + r.rate + '%</b><div class="mini">' + pool.map(function (id) { return spr(id, 28); }).join('') + '</div></div>';
+      const pool = PTD.GACHA_POOL[r.id], own = pool.filter(function (id) { return d.owned[id]; }).length;
+      return '<div class="rrow"><span class="rtag" style="background:' + r.color + '">' + r.name + '</span><b>' + r.rate + '%</b><span class="mut">' + pool.length + '종 · 보유 ' + own + '</span></div>';
     }).join('');
     return '<div class="gacha-page"><div class="win banner-box"><div class="gball"><i class="big-ball idle"></i></div><h3>몬스터볼 뽑기</h3><p class="mut">전설 확정까지 <b>' + left + '</b>회 · 누적 ' + d.pulls + '회</p>' +
       '<div class="btnrow"><button class="btn red big" data-act="pull" data-n="1">1회 뽑기<br><small>' + ico('ticket') + '1</small></button><button class="btn gold big" data-act="pull" data-n="10">10회 뽑기<br><small>' + ico('ticket') + '10 · 희귀 이상 1마리 보장</small></button></div>' +
       '<p class="mut">뽑기권 보유: ' + ico('ticket') + '<b>' + d.tickets + '</b> <button class="btn xs" data-act="go" data-to="shop">뽑기권 구하기</button></p></div>' +
-      '<div class="win rates"><h3>등급별 확률 / 등장 포켓몬</h3>' + rows + '<p class="mut">이미 가진 포켓몬(진화 계열 포함)이 나오면 <b>중복 조각</b>으로 저장되어 각성(★)에 사용됩니다. 진화 형태(리자몽 등)는 뽑기가 아니라 진화로만 얻습니다.</p></div></div>';
+      '<div class="win rates"><h3>등급별 확률 / 등장 포켓몬</h3>' + rows + '<div class="btnrow"><button class="btn sm" data-act="pool">관동 151종 전체 목록</button></div><p class="mut">관동 포켓몬 <b>151종 전부</b>가 뽑기에 나옵니다. 같은 포켓몬이 또 나오면 <b>중복 조각</b>이 되어 각성(★)에 쓰입니다. 진화형(리자몽 등)을 바로 뽑을 수도 있어요.</p></div></div>';
+  }
+  function poolModal() {
+    const d = D();
+    const h = PTD.RARITY.map(function (r) {
+      return '<div class="pool-g"><span class="rtag" style="background:' + r.color + '">' + r.name + ' ' + r.rate + '%</span><div class="pool-grid">' + PTD.GACHA_POOL[r.id].map(function (id) {
+        const own = !!d.owned[id]; return '<div class="pcell' + (own ? ' own' : '') + '" title="' + esc(SP[id].name) + '">' + spr(id, 36) + '<small>' + String(SP[id].no).padStart(3, '0') + '</small></div>';
+      }).join('') + '</div></div>';
+    }).join('');
+    UI.modal('<h3>뽑기 포켓몬 전체 목록</h3><p class="mut">밝게 보이는 포켓몬이 보유 중입니다.</p><div class="pool-wrap">' + h + '</div><div class="btnrow"><button class="btn red" data-act="mclose">닫기</button></div>', 'wide');
+    Sprites.paintAll(document);
   }
   UI.playGacha = function (results) {
     const best = Math.max.apply(null, results.map(function (r) { return r.rarity; }));
@@ -223,7 +242,7 @@
     const x = PTD.dexList().filter(function (e) { return e.id === id; })[0]; if (!x) return; const st = D().dex[id], s = SP[id];
     let h = '<div class="dhead">' + spr(id, 96, st ? '' : 'sil') + '<div><h3>' + (st ? esc(x.name) : '???') + '</h3><div class="mut">No.' + String(x.no).padStart(3, '0') + '</div>' + (st ? '<div>' + x.types.map(tchip).join(' ') + '</div>' : '') + '<div class="mut">' + (st === 'own' ? '보유 중' : st === 'seen' ? '야생에서 발견' : '아직 만나지 못했어요') + '</div></div></div>';
     if (st) h += '<p>' + esc(x.desc || '야생에서 나타나 길을 막는 포켓몬.') + '</p>';
-    if (st === 'own' && s) { const b = s.base; h += '<div class="srow"><span>역할</span><b>' + esc(s.role) + '</b></div><div class="srow"><span>기본 능력치</span><b>공격 ' + b.atk + ' · 속도 ' + b.spd + ' · 사거리 ' + b.range + '</b></div>'; if (s.evolveTo) h += '<div class="srow"><span>진화</span><b>Lv.' + s.evolveLv + ' → ' + esc(SP[s.evolveTo].name) + '</b></div>'; }
+    if (st === 'own' && s) { const b = s.base; h += '<div class="srow"><span>역할</span><b>' + esc(s.role) + '</b></div><div class="srow"><span>기본 능력치</span><b>공격 ' + b.atk + ' · 속도 ' + b.spd + ' · 사거리 ' + b.range + '</b></div>'; if (s.evolveTo) h += '<div class="srow"><span>진화</span><b>Lv.' + s.evolveLv + ' → ' + Game.evoTargets(id).map(function (t) { return esc(SP[t].name); }).join(' / ') + '</b></div>'; }
     h += '<div class="btnrow"><button class="btn red" data-act="mclose">닫기</button></div>';
     UI.modal(h, 'small');
   }
@@ -257,8 +276,17 @@
   H.back = function () { Sound.play('back'); UI.go(UI.cur === 'gacha' || true ? 'title' : 'title'); };
   H.mclose = function () { UI.closeModal(); };
   H.myes = function (el) { const m = el.closest('.modal-back'); const fn = m && m._yes; UI.closeModal(); if (fn) fn(); };
-  H.locked = function () { UI.toast('이전 스테이지를 먼저 클리어하세요.', true); };
-  H.stage = function (el) { teamModal(Number(el.dataset.id)); };
+  H.locked = function () { UI.toast('조건을 먼저 달성하세요. (이전 스테이지 클리어 / 리그는 배지 8개)', true); };
+  H.stage = function (el) {
+    const id = Number(el.dataset.id);
+    PTD.Story.auto('prologue', function () { PTD.Story.auto('s' + id + 'pre', function () { teamModal(id); }); });
+  };
+  H.pool = poolModal;
+  H.replay = function (el) { const keep = el.dataset.keep; if (keep) UI.closeModal(); PTD.Story.play(el.dataset.k, function () { if (keep) teamModal(UI.teamStage); }); };
+  H.bclaim = function (el) {
+    const r = Game.claimBadgeEvent(Number(el.dataset.n)); if (!r.ok) { UI.toast(r.reason, true); return; }
+    Sound.play('win'); UI.toast('배지 이벤트 보상을 받았습니다!'); UI.refresh();
+  };
   H.tpick = function (el) {
     const id = el.dataset.id, i = UI.teamSel.indexOf(id);
     if (i >= 0) { if (UI.teamSel.length <= 1) { UI.toast('최소 1마리는 편성해야 합니다.', true); return; } UI.teamSel.splice(i, 1); }
@@ -271,7 +299,7 @@
   H.mnone = function () { };
   H.mlevel = function (el) { const r = Game.levelUp(el.dataset.id); if (!r.ok) { UI.toast(r.reason, true); return; } Sound.play('levelup'); UI.refresh(); };
   H.mstar = function (el) { const r = Game.starUp(el.dataset.id); if (!r.ok) { UI.toast(r.reason, true); return; } Sound.play('upgrade'); UI.toast('각성 성공! ★' + r.star); UI.refresh(); };
-  H.mevolve = function (el) { const id = el.dataset.id, r = Game.evolve(id); if (!r.ok) { UI.toast(r.reason, true); return; } UI.mng.sel = r.to; UI.refresh(); UI.evolveAnim(id, r.to); };
+  H.mevolve = function (el) { const id = el.dataset.id, r = Game.evolve(id, el.dataset.to); if (!r.ok) { UI.toast(r.reason, true); return; } UI.mng.sel = r.to; UI.refresh(); UI.evolveAnim(id, r.to); if (r.merged) UI.toast('이미 가진 ' + SP[r.to].name + '와 합쳐져 조각 +1!'); };
   H.mteam = function (el) { const r = Game.toggleTeam(el.dataset.id); if (!r.ok) { UI.toast(r.reason, true); return; } UI.refresh(); };
   H.pull = function (el) {
     const n = Number(el.dataset.n); if (el.dataset.again) UI.closeModal();
