@@ -42,16 +42,24 @@
       const need = Game.starCost(e.star); if (e.dupes < need) return { ok: false, reason: '중복 포켓몬이 부족합니다.' };
       e.dupes -= need; e.star++; PTD.Save.commit(); return { ok: true, star: e.star };
     },
+    evoTargets: function (id) { const e = SP[id] && SP[id].evolveTo; return Array.isArray(e) ? e.slice() : e ? [e] : []; },
     canEvolve: function (id) { const s = SP[id], e = S().owned[id]; return !!(s && e && s.evolveTo && e.lv >= s.evolveLv); },
-    evolve: function (id) {
+    /** 진화. 갈래가 여러 개면 to 지정. 이미 가진 포켓몬으로 진화하면 합쳐져 조각이 된다 */
+    evolve: function (id, to) {
       const s = SP[id], e = S().owned[id];
       if (!e || !s.evolveTo) return { ok: false, reason: '진화할 수 없습니다.' };
+      const opts = Game.evoTargets(id); to = to || opts[0];
+      if (opts.indexOf(to) < 0) return { ok: false, reason: '진화할 수 없는 대상입니다.' };
       if (e.lv < s.evolveLv) return { ok: false, reason: 'Lv.' + s.evolveLv + '이 필요합니다.' };
       if (S().coins < s.evolveCost) return { ok: false, reason: '코인이 부족합니다.' };
       S().coins -= s.evolveCost;
-      const to = s.evolveTo; S().owned[to] = { lv: e.lv, dupes: e.dupes, star: e.star }; delete S().owned[id];
-      S().team = S().team.map(function (t) { return t === id ? to : t; });
-      Game.registerDex(to, 'own'); PTD.Save.commit(true); return { ok: true, to: to };
+      const have = S().owned[to]; let merged = false;
+      if (have) { have.dupes += 1 + e.dupes; have.star = Math.max(have.star, e.star); have.lv = Math.max(have.lv, e.lv); merged = true; }
+      else S().owned[to] = { lv: e.lv, dupes: e.dupes, star: e.star };
+      delete S().owned[id];
+      const t = S().team.map(function (x) { return x === id ? to : x; });
+      S().team = t.filter(function (x, i) { return t.indexOf(x) === i; });
+      Game.registerDex(to, 'own'); PTD.Save.commit(true); return { ok: true, to: to, merged: merged };
     },
     toggleTeam: function (id) {
       const t = S().team, i = t.indexOf(id);
@@ -86,8 +94,8 @@
     },
     /** 포켓몬 획득 처리 (신규 / 중복 → 조각 or 코인) */
     addSpecies: function (id) {
-      const d = S(), have = Game.ownedInLine(id);
-      if (!have) { d.owned[id] = { lv: 1, dupes: 0, star: 0 }; Game.registerDex(id, 'own'); return { isNew: true, dupe: 0, coins: 0 }; }
+      const d = S(), have = d.owned[id] ? id : null; // 151종 각각이 별개의 포켓몬 (진화형도 따로 뽑힘)
+      if (!have) { d.owned[id] = { lv: SP[id].lvBase, dupes: 0, star: 0 }; Game.registerDex(id, 'own'); return { isNew: true, dupe: 0, coins: 0 }; }
       const e = d.owned[have];
       if (e.star >= C.MAX_STAR && e.dupes >= Game.starCost(C.MAX_STAR - 1)) { // 더 이상 쓸 곳이 없으면 코인으로 환산
         const c = 250 * (SP[id].rarity + 1); d.coins += c; return { isNew: false, dupe: 0, coins: c, into: have };
@@ -128,9 +136,24 @@
     },
 
     /* ---------- 스테이지 ---------- */
-    badgeCount: function () { return Object.keys(S().badges).length; },
+    badgeCount: function () { return Object.keys(S().badges).filter(function (k) { const s = PTD.STAGES[Number(k) - 1]; return s && !s.league; }).length; },
     hasBadge: function (stageId) { return !!S().badges[stageId]; },
-    isUnlocked: function (stageId) { return stageId <= 1 || !!(S().stages[stageId - 1] && S().stages[stageId - 1].cleared); },
+    isUnlocked: function (stageId) {
+      const st = PTD.STAGES[stageId - 1];
+      if (st && st.requireBadges) return Game.badgeCount() >= st.requireBadges;
+      return stageId <= 1 || !!(S().stages[stageId - 1] && S().stages[stageId - 1].cleared);
+    },
+    /** 배지 이벤트: 배지 N개 모으면 보상 */
+    badgeEvents: function () { return PTD.BADGE_EVENTS.map(function (e) { return Object.assign({ claimed: !!S().badgeClaimed[e.n], ready: Game.badgeCount() >= e.n }, e); }); },
+    claimBadgeEvent: function (n) {
+      const e = PTD.BADGE_EVENTS.filter(function (x) { return x.n === n; })[0], d = S();
+      if (!e) return { ok: false, reason: '없는 이벤트입니다.' };
+      if (d.badgeClaimed[n]) return { ok: false, reason: '이미 받았습니다.' };
+      if (Game.badgeCount() < n) return { ok: false, reason: '배지가 부족합니다.' };
+      d.badgeClaimed[n] = true; d.tickets += e.tickets || 0; d.gems += e.gems || 0; d.coins += e.coins || 0; PTD.Save.commit(true); return { ok: true, e: e };
+    },
+    storySeen: function (k) { return !!S().story.seen[k]; },
+    markStory: function (k) { S().story.seen[k] = true; PTD.Save.commit(); },
     /** 전투 종료 후 보상 지급 */
     finishBattle: function (stage, b) {
       const d = S(), won = b.state === 'won';
