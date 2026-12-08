@@ -15,6 +15,7 @@
     volcano: { base: '#5c4a44', alt: '#4e3e3a', dot: '#40322e', hi: '#7a645c', path: '#b09078', edge: '#806048', pdot: '#a08068' },
     rock:    { base: '#8a7e72', alt: '#7c7066', dot: '#6a5e54', hi: '#a0948a', path: '#d0c0a0', edge: '#988466', pdot: '#c0b090' },
     city:    { base: '#9aa0a8', alt: '#8a9098', dot: '#7a8088', hi: '#b4bcc4', path: '#5c606c', edge: '#383c48', pdot: '#6c707c' },
+    league: { base: '#4a3a6c', alt: '#3e3060', dot: '#30244e', hi: '#6a5a8c', path: '#e8d890', edge: '#c0a848', pdot: '#d8c870' },
     psychic: { base: '#7a5aa0', alt: '#6c4e92', dot: '#5c4082', hi: '#9a7ac0', path: '#dcc0ec', edge: '#a888c0', pdot: '#ccaadc' },
     earth:   { base: '#8a6a44', alt: '#7a5c3a', dot: '#6a4e30', hi: '#a08058', path: '#d0b080', edge: '#907048', pdot: '#bea070' }
   };
@@ -75,7 +76,7 @@
       if (kind === 1) { fr(ctx, x + ox, y + oy, 2, 8, '#8c7cb0'); fr(ctx, x + ox + 2, y + oy + 2, 2, 4, '#8c7cb0'); } else if (kind === 2) { fr(ctx, x + ox, y + oy, 6, 4, '#c8c0d8'); fr(ctx, x + ox + 4, y + oy - 2, 2, 2, '#c8c0d8'); } else fr(ctx, x + ox, y + oy, 4, 4, '#3c3060');
     } else if (theme === 'city') {
       if (kind === 1) { fr(ctx, x + ox, y + oy, 8, 2, '#f8e060'); } else if (kind === 2) { fr(ctx, x + ox, y + oy, 2, 6, '#ffe848'); fr(ctx, x + ox + 2, y + oy + 2, 2, 4, '#ffe848'); } else fr(ctx, x + ox, y + oy, 4, 4, '#6c707c');
-    } else if (theme === 'psychic') {
+    } else if (theme === 'psychic' || theme === 'league') {
       if (kind === 1) { fr(ctx, x + ox, y + oy, 2, 6, '#f8d8ff'); fr(ctx, x + ox - 2, y + oy + 2, 6, 2, '#f8d8ff'); } else if (kind === 2) fr(ctx, x + ox, y + oy, 4, 4, '#ffb0e0'); else fr(ctx, x + ox, y + oy, 4, 4, '#5c4082');
     } else if (theme === 'earth' || theme === 'rock') {
       if (kind === 1) { fr(ctx, x + ox, y + oy, 8, 4, '#6a5440'); fr(ctx, x + ox, y + oy, 8, 2, '#8a7050'); } else if (kind === 2) fr(ctx, x + ox, y + oy, 4, 4, '#a89870'); else fr(ctx, x + ox, y + oy, 6, 4, '#5a4838');
