@@ -11,7 +11,7 @@
     let a = seed >>> 0;
     return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
-  const DECO_BLOCK = { grass: 'tree', cave: 'stal', rock: 'stal', beach: 'palm', haunted: 'grave', volcano: 'lava', city: 'pylon', psychic: 'crystal', earth: 'boulder' };
+  const DECO_BLOCK = { grass: 'tree', cave: 'stal', rock: 'stal', beach: 'palm', haunted: 'grave', volcano: 'lava', city: 'pylon', psychic: 'crystal', league: 'crystal', earth: 'boulder' };
 
   /** 스테이지 정의 -> 지도 데이터(경로 타일, 장애물, 장식) */
   PTD.buildMap = function (stage) {
