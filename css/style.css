@@ -197,3 +197,12 @@ textarea { width: 100%; font: 11px/1.3 monospace; border: 3px solid var(--ink); 
   .dock .dockrow { flex-direction: column; } .dock .slots { display: grid; grid-template-columns: repeat(3, 1fr); } .dock .wave-btn { max-width: none; min-height: 34px; }
   .dockinfo { font-size: 11px; padding: 3px 6px; min-height: 30px; } .tp-stats { gap: 4px; flex-wrap: wrap; }
 }
+
+/* 체육관 / 배지 */
+.bcase { margin: 0 0 12px; padding: 8px 10px; } .bc-h { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.bslots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; } .bslot { display: flex; flex-direction: column; align-items: center; background: #d8d0b0; border: 3px solid var(--ink); padding: 4px 0 2px; } .bslot.has { background: #fff8d8; border-color: var(--gold); }
+.bslot small { font-size: 9px; color: var(--mut); } .bslot .spr { margin: 0; }
+.s-row .sbadge { margin-left: auto; } .s-row .sbadge.no { opacity: .6; } .s-row .sbadge .spr { margin: 0; }
+.quote { font-style: italic; margin: 2px 0 8px; color: #503c28; }
+.badgeget { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 8px 0; animation: pop .5s cubic-bezier(.3, 1.6, .5, 1); } .badgeget b { color: #b07800; }
+@media (max-width: 480px) { .bslots { grid-template-columns: repeat(4, 1fr); } }
