@@ -67,33 +67,37 @@
   };
 
   /* ---------- 스테이지 선택 ---------- */
-  function badgeCase() {
-    const d = D(), cnt = Game.badgeCount(), R = PTD.REGIONS.kanto;
-    const slots = PTD.STAGES.filter(function (s) { return !s.league; }).map(function (s) {
+  UI.region = null;
+  function curRegion() { if (!UI.region) UI.region = Game.isCleared(9) ? 'johto' : 'kanto'; return UI.region; }
+  function badgeCase(reg) {
+    const d = D(), cnt = Game.badgeCount(reg), R = PTD.REGIONS[reg];
+    const slots = PTD.STAGES.filter(function (s) { return !s.league && s.region === reg; }).map(function (s) {
       const has = !!d.badges[s.id];
       return '<div class="bslot ' + (has ? 'has' : '') + '" title="' + esc(s.badge.name) + '">' + spr('badge' + s.badge.n, 30, has ? '' : 'sil') + '<small>' + (has ? esc(s.badge.name.replace('배지', '')) : '?') + '</small></div>';
     }).join('');
-    return '<div class="win bcase"><div class="bc-h"><b>' + R.name + ' 체육관 도전</b><span>배지 ' + cnt + ' / ' + R.gyms + '</span></div><div class="bslots">' + slots + '</div>' + badgeEvents() +
-      '<div class="bc-f"><button class="btn xs" data-act="replay" data-k="prologue">프롤로그 다시 보기</button>' + (Game.storySeen('s9post') ? '<button class="btn xs" data-act="replay" data-k="epilogue">에필로그 다시 보기</button>' : '') + '</div></div>';
+    return '<div class="win bcase"><div class="bc-h"><b>' + R.name + ' 체육관 도전</b><span>배지 ' + cnt + ' / ' + R.gyms + '</span></div><div class="bslots">' + slots + '</div>' + badgeEvents(reg) +
+      '<div class="bc-f"><button class="btn xs" data-act="replay" data-k="' + R.prologue + '">프롤로그 다시 보기</button>' + (Game.storySeen(R.epilogue === 'epilogue' ? 's9post' : 's18post') ? '<button class="btn xs" data-act="replay" data-k="' + R.epilogue + '">에필로그 다시 보기</button>' : '') + '</div></div>';
   }
-  function badgeEvents() {
-    return '<div class="bevents"><b class="bev-h">배지 수집 이벤트</b>' + Game.badgeEvents().map(function (e) {
+  function badgeEvents(reg) {
+    return '<div class="bevents"><b class="bev-h">배지 수집 이벤트</b>' + Game.badgeEvents(reg).map(function (e) {
       const rew = (e.tickets ? ico('ticket') + e.tickets + ' ' : '') + (e.gems ? ico('gem') + e.gems + ' ' : '') + (e.coins ? ico('coin') + fmt(e.coins) : '');
-      return '<button class="bev ' + (e.claimed ? 'done' : e.ready ? 'ready' : '') + '" data-act="bclaim" data-n="' + e.n + '"><span>배지 ' + e.n + '개</span><em>' + rew + '</em><small>' + (e.claimed ? '받음' : e.ready ? '받기!' : Game.badgeCount() + '/' + e.n) + '</small></button>';
-    }).join('') + '<p class="mut">배지 8개를 모두 모으면 <b>포켓몬 리그</b>가 열립니다.</p></div>';
+      return '<button class="bev ' + (e.claimed ? 'done' : e.ready ? 'ready' : '') + '" data-act="bclaim" data-k="' + e.key + '"><span>배지 ' + e.n + '개</span><em>' + rew + '</em><small>' + (e.claimed ? '받음' : e.ready ? '받기!' : Game.badgeCount(reg) + '/' + e.n) + '</small></button>';
+    }).join('') + '<p class="mut">배지 8개를 모두 모으면 <b>' + (reg === 'johto' ? '조토 리그' : '포켓몬 리그') + '</b>가 열립니다.</p></div>';
   }
   function rStages() {
     const d = D();
-    return badgeCase() + '<div class="stage-list">' + PTD.STAGES.map(function (s) {
+    const reg = curRegion();
+    const tabs = Object.keys(PTD.REGIONS).map(function (r) { return '<button class="btn sm ' + (reg === r ? 'on' : '') + '" data-act="rtab" data-r="' + r + '">' + PTD.REGIONS[r].name + '</button>'; }).join('');
+    return '<div class="rtabs">' + tabs + '</div>' + badgeCase(reg) + '<div class="stage-list">' + PTD.STAGES.filter(function (s) { return s.region === reg; }).map(function (s) {
       const un = Game.isUnlocked(s.id), st = d.stages[s.id] || { stars: 0, cleared: false }, boss = PTD.ENEMIES[s.boss], has = !!d.badges[s.id];
       const stars = [1, 2, 3].map(function (i) { return '<i class="ico star' + (i <= st.stars ? '' : ' off') + '"></i>'; }).join('');
       return '<div class="win card stage ' + (un ? '' : 'locked') + '" data-act="' + (un ? 'stage' : 'locked') + '" data-id="' + s.id + '">' +
         '<canvas class="prev" data-stage="' + s.id + '"></canvas>' +
-        '<div class="s-info"><div class="s-no">' + (s.league ? 'LEAGUE' : 'GYM ' + s.id) + ' · ' + esc(s.gym) + '</div><h3>' + esc(s.name) + '</h3><p>' + (s.league ? '신호의 주인' : '관장 <b>' + esc(s.leader) + '</b>') + ' · ' + (PTD.TYPES[s.gymType] ? PTD.TYPES[s.gymType].n : '') + ' 타입</p>' +
+        '<div class="s-info"><div class="s-no">' + (s.league ? 'LEAGUE' : 'GYM ' + (s.id - (s.region === 'johto' ? 9 : 0))) + ' · ' + esc(s.gym) + '</div><h3>' + esc(s.name) + '</h3><p>' + (s.league ? (s.region === 'johto' ? '바다의 수호자' : '신호의 주인') : '관장 <b>' + esc(s.leader) + '</b>') + ' · ' + (PTD.TYPES[s.gymType] ? PTD.TYPES[s.gymType].n : '') + ' 타입</p>' +
         '<div class="s-row">' + spr(boss.sprite, 36) + '<span>에이스 <b>' + esc(s.ace) + '</b><br>웨이브 ' + s.waves + '</span><span class="sbadge' + (has ? '' : ' no') + '">' + spr('badge' + s.badge.n, 28, has ? '' : 'sil') + '</span></div>' +
         '<div class="stars">' + stars + '</div>' +
         '<div class="s-rew">' + ico('coin') + fmt(st.cleared ? s.repeat.coins : s.reward.coins) + ' ' + ico('ticket') + (st.cleared ? s.repeat.tickets : s.reward.tickets) + (st.cleared ? '' : ' ' + ico('gem') + s.reward.gems) + (has ? '' : ' · ' + esc(s.badge.name)) + '</div></div>' +
-        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + (s.league ? '배지 ' + s.requireBadges + '개 필요 (' + Game.badgeCount() + '/' + s.requireBadges + ')' : esc(PTD.STAGES[s.id - 2].name) + ' 클리어 필요') + '</span></div>') + '</div>';
+        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + (s.league ? '배지 ' + s.requireBadges + '개 필요 (' + Game.badgeCount(s.region) + '/' + s.requireBadges + ')' : esc(PTD.STAGES[s.id - 2].name) + ' 클리어 필요') + '</span></div>') + '</div>';
     }).join('') + '</div>';
   }
   UI.teamSel = [];
@@ -184,7 +188,7 @@
     return '<div class="gacha-page"><div class="win banner-box"><div class="gball"><i class="big-ball idle"></i></div><h3>몬스터볼 뽑기</h3><p class="mut">전설 확정까지 <b>' + left + '</b>회 · 누적 ' + d.pulls + '회</p>' +
       '<div class="btnrow"><button class="btn red big" data-act="pull" data-n="1">1회 뽑기<br><small>' + ico('ticket') + '1</small></button><button class="btn gold big" data-act="pull" data-n="10">10회 뽑기<br><small>' + ico('ticket') + '10 · 희귀 이상 1마리 보장</small></button></div>' +
       '<p class="mut">뽑기권 보유: ' + ico('ticket') + '<b>' + d.tickets + '</b> <button class="btn xs" data-act="go" data-to="shop">뽑기권 구하기</button></p></div>' +
-      '<div class="win rates"><h3>등급별 확률 / 등장 포켓몬</h3>' + rows + '<div class="btnrow"><button class="btn sm" data-act="pool">관동 151종 전체 목록</button></div><p class="mut">관동 포켓몬 <b>151종 전부</b>가 뽑기에 나옵니다. 같은 포켓몬이 또 나오면 <b>중복 조각</b>이 되어 각성(★)에 쓰입니다. 진화형(리자몽 등)을 바로 뽑을 수도 있어요.</p></div></div>';
+      '<div class="win rates"><h3>등급별 확률 / 등장 포켓몬</h3>' + rows + '<div class="btnrow"><button class="btn sm" data-act="pool">전체 목록 (' + PTD.GACHA_POOL.reduce(function (n, a) { return n + a.length; }, 0) + '종)</button></div><p class="mut">포켓몬 <b>관동·조토 전부</b>가 뽑기에 나옵니다. 같은 포켓몬이 또 나오면 <b>중복 조각</b>이 되어 각성(★)에 쓰입니다. 진화형(리자몽 등)을 바로 뽑을 수도 있어요.</p></div></div>';
   }
   function poolModal() {
     const d = D();
@@ -198,11 +202,11 @@
   }
   UI.playGacha = function (results) {
     const best = Math.max.apply(null, results.map(function (r) { return r.rarity; }));
-    const m = UI.modal('<div class="gacha-stage g' + best + '"><div class="ball-wrap"><i class="big-ball"></i></div><p class="gmsg">몬스터볼이 흔들린다...</p></div>', 'full');
+    const m = UI.modal('<div class="gacha-stage g' + best + '"><div class="ball-wrap"><i class="big-ball"></i></div><p class="gmsg">몬스터볼이 흔들린다...</p><div class="btnrow"><button class="btn" data-act="gaskip">건너뛰기</button></div></div>', 'full');
     const stage = $('.gacha-stage', m), alive = function () { return !!m.parentNode; };
-    let shakes = 0; const iv = setInterval(function () { if (!alive()) { clearInterval(iv); return; } shakes++; stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); Sound.play('gachaShake'); if (shakes >= 3) clearInterval(iv); }, 650);
-    setTimeout(function () { if (!alive()) return; stage.classList.add('open'); Sound.play('gachaOpen'); }, 2200);
-    setTimeout(function () { if (alive()) reveal(0); }, 2900);
+    let shakes = 0; const iv = setInterval(function () { if (!alive() || m._skipped) { clearInterval(iv); return; } shakes++; stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); Sound.play('gachaShake'); if (shakes >= 3) clearInterval(iv); }, 650);
+    setTimeout(function () { if (!alive() || m._skipped) return; stage.classList.add('open'); Sound.play('gachaOpen'); }, 2200);
+    setTimeout(function () { if (alive() && !m._skipped) reveal(0); }, 2900);
     function card(r) {
       const s = SP[r.id], rr = PTD.RARITY[r.rarity];
       const info = r.isNew ? '<span class="newtag">NEW!</span>' : (r.coins ? '<span class="dupetag">중복! 코인 +' + fmt(r.coins) + '</span>' : '<span class="dupetag">중복! 조각 +1</span>');
@@ -279,12 +283,14 @@
   H.locked = function () { UI.toast('조건을 먼저 달성하세요. (이전 스테이지 클리어 / 리그는 배지 8개)', true); };
   H.stage = function (el) {
     const id = Number(el.dataset.id);
-    PTD.Story.auto('prologue', function () { PTD.Story.auto('s' + id + 'pre', function () { teamModal(id); }); });
+    const pk = PTD.REGIONS[PTD.STAGES[id - 1].region].prologue;
+    PTD.Story.auto(pk, function () { PTD.Story.auto('s' + id + 'pre', function () { teamModal(id); }); });
   };
   H.pool = poolModal;
+  H.rtab = function (el) { UI.region = el.dataset.r; UI.refresh(); };
   H.replay = function (el) { const keep = el.dataset.keep; if (keep) UI.closeModal(); PTD.Story.play(el.dataset.k, function () { if (keep) teamModal(UI.teamStage); }); };
   H.bclaim = function (el) {
-    const r = Game.claimBadgeEvent(Number(el.dataset.n)); if (!r.ok) { UI.toast(r.reason, true); return; }
+    const r = Game.claimBadgeEvent(el.dataset.k); if (!r.ok) { UI.toast(r.reason, true); return; }
     Sound.play('win'); UI.toast('배지 이벤트 보상을 받았습니다!'); UI.refresh();
   };
   H.tpick = function (el) {
@@ -307,6 +313,7 @@
     UI.refresh(); UI.playGacha(res);
   };
   H.gnext = function () { const m = UI.gachaM; if (!m || !m.parentNode) return; const i = (m._i || 0) + 1; if (i >= m._n) { if (m._n > 1) m._summary(); else { UI.closeModal(); UI.refresh(); } } else m._reveal(i); };
+  H.gaskip = function () { const m = UI.gachaM; if (!m || !m.parentNode) return; m._skipped = true; if (m._n > 1) m._summary(); else m._reveal(0); };
   H.gskip = function () { const m = UI.gachaM; if (m && m.parentNode) m._summary(); };
   H.gclose = function () { UI.closeModal(); UI.refresh(); };
   H.dtab = function (el) { UI.dexTab = el.dataset.t; UI.refresh(); };
