@@ -8,8 +8,8 @@
 
   PTD.CFG = {
     TILE: 40, COLS: 14, ROWS: 9, W: 560, H: 360,
-    MAX_TEAM: 6, MAX_COPIES: 3, MAX_LV: 50, MAX_STAR: 5, MAX_TIER: 3,
-    COPY_COST: [1, 1.4, 1.9],          // 같은 포켓몬 N번째 배치 비용 배율
+    MAX_TEAM: 6, MAX_COPIES: 3, MAX_LV: 60, MAX_STAR: 5, MAX_TIER: 3,
+    COPY_COST: [1, 1, 1],          // 같은 포켓몬 N번째 배치 비용 배율
     TIER_COST: [0.8, 1.2, 1.8],        // 전투 중 강화 비용 (포켓몬 기본 비용 배율)
     SAVE_KEY: 'ptd_save_v1',
     WAVE_GAP: 9,                       // 웨이브 사이 대기(초)
@@ -32,17 +32,21 @@
     dragon:   { n: '드래곤', c: '#7038f8' }, poison:  { n: '독',     c: '#a040a0' },
     rock:     { n: '바위',   c: '#b8a038' }, flying:  { n: '비행',   c: '#a890f0' },
     fighting: { n: '격투',   c: '#c03028' }, ground:  { n: '땅',     c: '#e0c068' },
-    bug:      { n: '벌레',   c: '#a8b820' }
+    bug:      { n: '벌레',   c: '#a8b820' }, dark:    { n: '악',     c: '#705848' },
+    steel:    { n: '강철',   c: '#b8b8d0' }
   };
-  const SE = { fire: ['grass', 'ice', 'bug'], water: ['fire', 'rock', 'ground'], grass: ['water', 'rock', 'ground'], electric: ['water', 'flying'],
+  const SE = { fire: ['grass', 'ice', 'bug', 'steel'], water: ['fire', 'rock', 'ground'], grass: ['water', 'rock', 'ground'], electric: ['water', 'flying'],
     ice: ['grass', 'dragon', 'flying', 'ground'], ghost: ['psychic', 'ghost'], psychic: ['poison', 'fighting'], dragon: ['dragon'],
     rock: ['fire', 'ice', 'flying', 'bug'], flying: ['grass', 'fighting', 'bug'], poison: ['grass'], normal: [],
-    fighting: ['normal', 'ice', 'rock'], ground: ['fire', 'electric', 'poison', 'rock'], bug: ['grass', 'psychic'] };
+    fighting: ['normal', 'ice', 'rock', 'dark', 'steel'], ground: ['fire', 'electric', 'poison', 'rock', 'steel'], bug: ['grass', 'psychic', 'dark'],
+    dark: ['psychic', 'ghost'], steel: ['ice', 'rock'] };
   const NVE = { fire: ['fire', 'water', 'rock', 'dragon'], water: ['water', 'grass', 'dragon'],
     grass: ['fire', 'grass', 'poison', 'flying', 'dragon', 'bug'], electric: ['electric', 'grass', 'dragon', 'ground'],
-    ice: ['fire', 'water', 'ice'], normal: ['rock'], ghost: ['normal'], psychic: ['psychic'],
-    poison: ['poison', 'rock', 'ghost', 'ground'], rock: ['fighting', 'ground'], flying: ['electric', 'rock'], dragon: [],
-    fighting: ['poison', 'flying', 'psychic', 'bug'], ground: ['grass', 'bug'], bug: ['fire', 'fighting', 'poison', 'flying', 'ghost'] };
+    ice: ['fire', 'water', 'ice', 'steel'], normal: ['rock', 'steel'], ghost: ['normal', 'dark'], psychic: ['psychic', 'steel', 'dark'],
+    poison: ['poison', 'rock', 'ghost', 'ground'], rock: ['fighting', 'ground', 'steel'], flying: ['electric', 'rock', 'steel'], dragon: [],
+    fighting: ['poison', 'flying', 'psychic', 'bug'], ground: ['grass', 'bug'], bug: ['fire', 'fighting', 'poison', 'flying', 'ghost', 'steel'],
+    dark: ['fighting', 'dark'], steel: ['fire', 'water', 'electric', 'steel'] };
+  PTD.TYPE_SE = SE; PTD.TYPE_NVE = NVE;
   /** 속성 상성 배율 (굉장함 1.5 / 별로 0.7) */
   PTD.typeMul = function (atk, defTypes) {
     let m = 1;
@@ -245,7 +249,7 @@
      지역(region)별 체육관 8개. 클리어하면 배지(badge)를 얻고,
      마지막 웨이브 보스는 그 체육관 관장의 에이스 포켓몬입니다.
      badge.n 은 스프라이트 id(badge1~8)와 연결됩니다.                */
-  PTD.REGIONS = { kanto: { name: '관동지방', gyms: 8 } };
+  PTD.REGIONS = { kanto: { name: '관동지방', gyms: 8, prologue: 'prologue', epilogue: 'epilogue' } };
   PTD.BADGE_EVENTS = [{ n: 2, tickets: 2 }, { n: 4, tickets: 3, gems: 30 }, { n: 6, tickets: 4, gems: 40 }, { n: 8, tickets: 10, gems: 100 }];
   PTD.STAGES = [
     { id: 1, region: 'kanto', name: '회색 체육관', gym: '회색시티', leader: '웅', ace: '롱스톤', gymType: 'rock',
