@@ -163,7 +163,7 @@
       statRow('공격력', cur.atk, nx && nx.atk, '', 1) + statRow('공격 속도', cur.spd, nx && nx.spd, '/초', 2) + statRow('사거리', cur.range, nx && nx.range, '칸', 2) +
       '<div class="srow"><span>초당 피해(DPS)</span><b>' + cur.dps.toFixed(1) + '</b>' + (nx ? '<em class="up">▲ ' + nx.dps.toFixed(1) + '</em>' : '') + '</div>' +
       '<div class="srow"><span>배치 비용</span><b>' + ico('coin') + s.cost + '</b></div>' +
-      '<div class="traits"><b>' + esc(s.role) + '</b><ul>' + s.traits.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><p class="mut">' + esc(s.desc) + '</p></div>' +
+      '<div class="traits"><b>' + esc(s.role) + '</b><ul>' + (s.atkType === 'splash' ? '<li><b style="color:#d2691e">범위 공격 (반경 ' + s.radius + ')</b></li>' : '') + s.traits.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><p class="mut">' + esc(s.desc) + '</p></div>' +
       '<div class="dupebox">중복 포켓몬 조각 <b>' + e.dupes + '</b>개' + (e.star < C.MAX_STAR ? ' (각성에 ' + starNeed + '개 필요)' : ' (최대 각성)') + '</div>' +
       '<div class="btncol">' +
       (canLv ? '<button class="btn blue ' + (d.coins >= lvCost ? '' : 'dim') + '" data-act="mlevel" data-id="' + id + '">레벨업 ' + ico('coin') + fmt(lvCost) + '</button>' : '<button class="btn dim" data-act="mnone">' + (s.evolveTo ? '진화가 필요합니다' : '최대 레벨') + '</button>') +
