@@ -67,7 +67,7 @@
   }
 
   UI.startBattle = function (stageId) {
-    const stage = PTD.STAGES[stageId - 1]; if (!stage) return;
+    const stage = PTD.stageById(stageId); if (!stage) return;
     const team = Game.teamEntries(); if (!team.length) { UI.toast('편성된 포켓몬이 없습니다.', true); return; }
     wire(); UI.closeAll(); const s = Save.data.settings;
     B.stageId = stageId; B.b = new PTD.Battle(stage, team, { quality: s.quality, dmgText: s.dmgText });
@@ -132,7 +132,7 @@
         case 'place': Sound.play('place'); break; case 'upgrade': Sound.play('upgrade'); break; case 'sell': Sound.play('sell'); break; case 'coin': Sound.play('coin'); break; case 'special': Sound.play('special'); break;
         case 'leak': Sound.play('leak'); { const w = $('#stageWrap'); w.classList.add('hurt'); setTimeout(function () { w.classList.remove('hurt'); }, 220); } break;
         case 'wave': Sound.play('wave'); banner(e.boss ? 'FINAL WAVE ' + e.w : 'WAVE ' + e.w, e.boss ? 'boss' : ''); break;
-        case 'boss': Sound.play('boss'); banner(PTD.STAGES[B.stageId - 1].league ? '최후의 상대 ' + e.name + ' 등장!' : '관장 ' + PTD.STAGES[B.stageId - 1].leader + '의 ' + e.name + ' 등장!', 'boss'); break;
+        case 'boss': Sound.play('boss'); { const st = B.b.stage; banner(st.raid ? '레이드 보스 ' + e.name + ' 등장!' : st.league ? '최후의 상대 ' + e.name + ' 등장!' : '관장 ' + st.leader + '의 ' + e.name + ' 등장!', 'boss'); } break;
         case 'lives': UI.toast('든든한 몸! 생명력 +' + e.n); break;
         case 'waveClear': UI.toast('웨이브 통과! +' + e.bonus + ' 코인'); break;
         case 'bonus': UI.toast('빠른 호출 보너스 +' + e.n + ' 코인'); break;
@@ -147,15 +147,25 @@
   /** 첫 클리어면 클리어 스토리(+리그면 에필로그) 후 결과창 */
   function winStory() {
     const id = B.stageId, k = 's' + id + 'post';
+    if (B.b.stage.raid) { showResult(); return; }
     PTD.Story.auto(k, function () { if (PTD.STAGES[id - 1].league) PTD.Story.auto(PTD.REGIONS[PTD.STAGES[id - 1].region].epilogue, showResult); else showResult(); });
   }
   function showResult() {
     const b = B.b; if (!b || B.finalized) return; B.finalized = true; UI.closeAll();
-    const st = PTD.STAGES[B.stageId - 1], r = Game.finishBattle(st, b), next = PTD.STAGES[B.stageId];
+    const st = b.stage;
+    if (st.raid) { showRaidResult(st, b); return; }
+    const r = Game.finishBattle(st, b), next = PTD.STAGES[B.stageId];
     const rew = [ico('coin') + ' 코인 +' + fmt(r.coins)]; if (r.tickets) rew.push(ico('ticket') + ' 뽑기권 +' + r.tickets); if (r.gems) rew.push(ico('gem') + ' 보석 +' + r.gems);
     UI.modal('<h2 class="res-title ' + (r.won ? 'win' : 'lose') + '">' + (r.won ? 'STAGE CLEAR!' : '패배...') + '</h2>' + (r.won ? '<div class="stars c">' + stars(r.stars) + '</div>' : '<p class="mut">WAVE ' + b.wave + '/' + b.totalWaves + '에서 쓰러졌다</p>') +
       (r.badge ? '<div class="badgeget">' + spr('badge' + r.badge.n, 64) + '<b>' + esc(r.badge.name) + ' 획득!</b></div>' : '') + '<div class="rewbox">' + rew.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div><p class="mut">처치 ' + b.stats.kills + '마리 · 보스 처치 ' + b.stats.bossKills + (r.won ? ' · 남은 생명력 ' + b.lives + '/' + b.maxLives : '') + (r.first ? '<br><b>첫 클리어 보너스 포함!</b>' : '') + '</p>' +
       '<div class="btncol">' + (r.won && next ? '<button class="btn red" data-act="bnext">다음 스테이지</button>' : '') + '<button class="btn" data-act="bretry">다시 도전</button><button class="btn" data-act="bexit">스테이지 선택</button></div>', 'small center');
+  }
+  function showRaidResult(st, b) {
+    const r = Game.finishRaid(st, b), T = PTD.TYPES[st.type];
+    const rew = [ico('coin') + ' 코인 +' + fmt(r.coins)]; if (r.mat) rew.unshift('<i class="mat" style="background:' + T.c + '"></i> ' + T.n + ' 결정 +' + r.mat);
+    UI.modal('<h2 class="res-title ' + (r.won ? 'win' : 'lose') + '">' + (r.won ? 'RAID CLEAR!' : '레이드 실패...') + '</h2>' + (r.won ? '' : '<p class="mut">WAVE ' + b.wave + '/' + b.totalWaves + '에서 쓰러졌다 (진행도의 절반만큼 지급)</p>') +
+      '<div class="rewbox">' + rew.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div><p class="mut">보유 ' + T.n + ' 결정 ' + Game.matCount(st.type) + '개 · 오늘 남은 무료 입장 ' + Game.raidLeft() + '회</p>' +
+      '<div class="btncol"><button class="btn red" data-act="bretry">다시 도전</button><button class="btn" data-act="bexit">레이드 선택</button></div>', 'small center');
   }
   function showDefeat() {
     const b = B.b; if (!b || B.finalized) return; UI.closeAll(); const can = !b.revived && Save.data.gems >= Game.REVIVE_COST;
@@ -178,8 +188,8 @@
   H.brestart = function () { UI.confirm('현재 전투를 처음부터 다시 시작할까요?', function () { UI.startBattle(B.stageId); }, { yes: '다시 시작' }); };
   H.bquit = function () {
     UI.confirm('전투를 포기하고 나갈까요? 지금까지 번 코인의 일부만 받습니다.', function () {
-      const b = B.b; if (b && !B.finalized) { B.finalized = true; const r = Game.finishBattle(PTD.STAGES[B.stageId - 1], b); if (r.coins) UI.toast('코인 +' + fmt(r.coins)); }
-      B.paused = false; UI.leaveBattle('stages');
+      const b = B.b; if (b && !B.finalized) { B.finalized = true; const r = b.stage.raid ? Game.finishRaid(b.stage, b) : Game.finishBattle(b.stage, b); if (r.coins) UI.toast('코인 +' + fmt(r.coins)); }
+      B.paused = false; UI.leaveBattle(b.stage.raid ? 'raid' : 'stages');
     }, { yes: '나가기' });
   };
   H.brevive = function () {
@@ -187,9 +197,9 @@
     if (!b.revive()) return; Save.data.gems -= Game.REVIVE_COST; Save.commit(true); B.ended = false; UI.closeAll(); banner('이어하기!', 'win'); B.last = performance.now();
   };
   H.bresult = function () { showResult(); };
-  H.bretry = function () { UI.closeAll(); UI.startBattle(B.stageId); };
+  H.bretry = function () { UI.closeAll(); if (B.stageId >= PTD.RAID_ID_BASE) UI.startRaid(B.stageId); else UI.startBattle(B.stageId); };
   H.bnext = function () { UI.closeAll(); UI.startBattle(B.stageId + 1); };
-  H.bexit = function () { UI.leaveBattle('stages'); };
+  H.bexit = function () { UI.leaveBattle(B.stageId >= PTD.RAID_ID_BASE ? 'raid' : 'stages'); };
   H.bwave = function () {
     const b = B.b; if (!b || b.state === 'won' || b.state === 'lost' || B.paused) return;
     if (b.state === 'prep') { b.startWave(); } else if (!b.callNext()) UI.toast('이미 마지막 웨이브입니다.', true);
