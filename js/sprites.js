@@ -8,7 +8,7 @@
    ============================================================ */
 (function (g) {
   'use strict';
-  const PTD = g.PTD, N = 20, OUT = '#2a2438';
+  const PTD = g.PTD, S = 2, N = 20 * S, OUT = '#1c1830'; // 20x20 좌표계로 그린 뒤 2배 해상도(40x40)로 래스터라이즈 + 자동 셰이딩
   const K = '#1c1c28', W = '#fafafa';
 
   const D = {};
@@ -259,34 +259,59 @@
   function draw(px, op, mirror) {
     const t = op[0].charAt(0), m = (op[0].length > 1 && op[0].charAt(1) === 'm') && !mirror;
     const put = function (x, y, c) { setPx(px, x, y, c); if (m) setPx(px, N - 1 - x, y, c); };
-    if (t === 'P') { put(op[1], op[2], op[3]); }
-    else if (t === 'R') { for (let y = 0; y < op[4]; y++) for (let x = 0; x < op[3]; x++) put(op[1] + x, op[2] + y, op[5]); }
+    if (t === 'P') { for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) put(Math.round(op[1]) * S + i, Math.round(op[2]) * S + j, op[3]); }
+    else if (t === 'R') { for (let y = 0; y < op[4] * S; y++) for (let x = 0; x < op[3] * S; x++) put(op[1] * S + x, op[2] * S + y, op[5]); }
     else if (t === 'E') {
-      const cx = op[1], cy = op[2], rx = op[3], ry = op[4];
+      const cx = op[1] * S, cy = op[2] * S, rx = op[3] * S, ry = op[4] * S;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; if (dx * dx + dy * dy <= 1) put(x, y, op[5]); }
     } else if (t === 'T') {
-      const ax = op[1], ay = op[2], bx = op[3], by = op[4], cx = op[5], cy = op[6], col = op[7];
+      const ax = op[1] * S, ay = op[2] * S, bx = op[3] * S, by = op[4] * S, cx = op[5] * S, cy = op[6] * S, col = op[7];
       const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (!area) return;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const px_ = x + 0.5, py_ = y + 0.5;
         const w1 = ((bx - ax) * (py_ - ay) - (px_ - ax) * (by - ay)) / area, w2 = ((px_ - ax) * (cy - ay) - (cx - ax) * (py_ - ay)) / area, w0 = 1 - w1 - w2;
-        const e = -0.04; if (w0 >= e && w1 >= e && w2 >= e) put(x, y, col);
+        const e = -0.03; if (w0 >= e && w1 >= e && w2 >= e) put(x, y, col);
       }
     } else if (t === 'L') {
-      let x0 = Math.round(op[1]), y0 = Math.round(op[2]); const x1 = Math.round(op[3]), y1 = Math.round(op[4]);
+      let x0 = Math.round(op[1] * S), y0 = Math.round(op[2] * S); const x1 = Math.round(op[3] * S), y1 = Math.round(op[4] * S);
       const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let err = dx + dy;
-      for (let i = 0; i < 60; i++) { put(x0, y0, op[5]); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
+      for (let i = 0; i < 120; i++) { for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) put(x0 + k, y0 + j, op[5]); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
     }
-    if (m && t !== 'P') { /* 대칭 처리는 put 내부에서 수행됨 */ }
   }
+  /* ---- 색 유틸 ---- */
+  const cc = {};
+  function rgbOf(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+  function hx(a) { return '#' + a.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+  function shade(h, k) { // k>0 밝게, k<0 어둡게 (약간 보라빛으로 틴트해 도트 느낌을 살림)
+    const key = h + k; if (cc[key]) return cc[key]; const c = rgbOf(h);
+    const r = k >= 0 ? c.map(function (v) { return v + (255 - v) * k; }) : c.map(function (v, i) { return v * (1 + k) * (i === 2 ? 1.06 : i === 0 ? 0.98 : 1); });
+    return (cc[key] = hx(r));
+  }
+  function lum(h) { const c = rgbOf(h); return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; }
   function build(ops) {
     const px = new Array(N * N).fill(null);
     for (const op of ops) draw(px, op, false);
-    // 아웃라인
-    const out = px.slice();
+    const at = function (a, x, y) { return (x < 0 || y < 0 || x >= N || y >= N) ? null : a[y * N + x]; };
+    // 1) 셰이딩: 왼쪽 위에서 빛 → 위/왼쪽 가장자리는 밝게, 아래/오른쪽 가장자리는 어둡게, 같은 색 덩어리 안에서만
+    const sh = px.slice();
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const c = px[y * N + x]; if (!c) continue; const l = lum(c); if (l < 45 || l > 235) continue;
+      const up = at(px, x, y - 2), lf = at(px, x - 2, y), dn = at(px, x, y + 2), rt = at(px, x + 2, y), ul = at(px, x - 1, y - 1);
+      const edgeUp = up !== c && (!up || lum(up) >= 45), edgeLf = lf !== c && (!lf || lum(lf) >= 45);
+      const edgeDn = dn !== c && (!dn || lum(dn) >= 45), edgeRt = rt !== c && (!rt || lum(rt) >= 45);
+      if ((edgeUp && !up) || (edgeLf && !lf) || (!ul && (edgeUp || edgeLf))) sh[y * N + x] = shade(c, 0.28);
+      else if ((edgeDn && !dn) || (edgeRt && !rt)) sh[y * N + x] = shade(c, -0.24);
+    }
+    // 2) 내부 음영: 아래쪽 1/3 은 살짝 어둡게 (볼륨감)
+    let minY = N, maxY = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (px[y * N + x]) { if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    const cut = minY + (maxY - minY) * 0.66;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = sh[y * N + x]; if (c && y > cut && lum(c) > 60 && lum(c) < 230 && ((x + y) & 1) === 0 && px[y * N + x] === c) sh[y * N + x] = shade(c, -0.1); }
+    // 3) 아웃라인: 인접한 색의 어두운 톤 (선택적 아웃라인) + 외곽은 짙은 색
+    const out = sh.slice();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       if (px[y * N + x]) continue;
-      if ((x > 0 && px[y * N + x - 1]) || (x < N - 1 && px[y * N + x + 1]) || (y > 0 && px[(y - 1) * N + x]) || (y < N - 1 && px[(y + 1) * N + x])) out[y * N + x] = OUT;
+      const n = [at(px, x - 1, y), at(px, x + 1, y), at(px, x, y - 1), at(px, x, y + 1)].filter(Boolean);
+      if (n.length) { const base = n.sort(function (a, b) { return lum(a) - lum(b); })[0]; out[y * N + x] = lum(base) < 45 ? OUT : shade(base, -0.72); }
     }
     return out;
   }
@@ -357,3 +382,4 @@
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+0
