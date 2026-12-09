@@ -58,5 +58,10 @@
   PTD.stageIndex = function (id) { for (let i = 0; i < PTD.STAGE_ORDER.length; i++) if (PTD.STAGE_ORDER[i].id === id) return i; return -1; };
   PTD.nextOf = function (id) { const i = PTD.stageIndex(id); return i >= 0 ? PTD.STAGE_ORDER[i + 1] || null : null; };
   PTD.prevOf = function (id) { const i = PTD.stageIndex(id); return i > 0 ? PTD.STAGE_ORDER[i - 1] : null; };
+  PTD.routePrev = function (id) { const i = PTD.ROUTES.indexOf(PTD.routeById(id)); return i > 0 ? PTD.ROUTES[i - 1] : null; };
+  PTD.nextOf = function (id) {
+    if (id >= ROUTE_BASE) { const i = PTD.ROUTES.indexOf(PTD.routeById(id)); return PTD.ROUTES[i + 1] || null; }
+    return PTD.STAGES[id] || null;
+  };
   PTD.stagesOf = function (region) { return PTD.STAGE_ORDER.filter(function (s) { return s.region === region; }); };
 })(typeof window !== 'undefined' ? window : globalThis);
