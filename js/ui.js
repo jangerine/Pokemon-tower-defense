@@ -182,25 +182,44 @@
   };
 
   /* ---------- 뽑기 ---------- */
+  function bannerHtml() {
+    const bn = Game.banner(), d = D();
+    return bn.picks.map(function (p) {
+      const G = Game.GRADES[p.g];
+      return p.ids.map(function (id) {
+        return '<div class="pcell own bn" title="' + esc(SP[id].name) + '"><span class="rtag" style="background:' + G.color + '">' + G.name + '</span>' + spr(id, 40) + '<small>' + esc(SP[id].name) + '</small></div>';
+      }).join('');
+    }).join('');
+  }
+  function leftText() {
+    const ms = Math.max(0, Game.banner().nextAt - Date.now()), m = Math.floor(ms / 60000), s = Math.floor(ms % 60000 / 1000);
+    return m + '분 ' + String(s).padStart(2, '0') + '초';
+  }
   function rGacha() {
     const d = D(), left = Math.max(0, C.GACHA_PITY - d.pity);
-    const rows = PTD.RARITY.map(function (r) {
-      const pool = PTD.GACHA_POOL[r.id], own = pool.filter(function (id) { return d.owned[id]; }).length;
-      return '<div class="rrow"><span class="rtag" style="background:' + r.color + '">' + r.name + '</span><b>' + r.rate + '%</b><span class="mut">' + pool.length + '종 · 보유 ' + own + '</span></div>';
+    const rows = Game.GRADES.map(function (r) {
+      return '<div class="rrow"><span class="rtag" style="background:' + r.color + '">' + r.name + '</span><b>' + r.rate + '%</b><span class="mut">' + Game.gradePool(r.id).length + '종 중 이번 시간 ' + (r.id === 2 ? 1 : 2) + '종</span></div>';
     }).join('');
-    return '<div class="gacha-page"><div class="win banner-box"><div class="gball"><i class="big-ball idle"></i></div><h3>몬스터볼 뽑기</h3><p class="mut">전설 확정까지 <b>' + left + '</b>회 · 누적 ' + d.pulls + '회</p>' +
-      '<div class="btnrow"><button class="btn red big" data-act="pull" data-n="1">1회 뽑기<br><small>' + ico('ticket') + '1</small></button><button class="btn gold big" data-act="pull" data-n="10">10회 뽑기<br><small>' + ico('ticket') + '10 · 희귀 이상 1마리 보장</small></button></div>' +
+    return '<div class="gacha-page"><div class="win banner-box"><h3>이번 시간 픽업 <small class="mut">(다음 교체 <b id="bnTimer">' + leftText() + '</b>)</small></h3><div class="pool-grid" id="bnGrid">' + bannerHtml() + '</div>' +
+      '<div class="gball"><i class="big-ball idle"></i></div><p class="mut">상급 확정까지 <b>' + left + '</b>회 · 누적 ' + d.pulls + '회</p>' +
+      '<div class="btnrow"><button class="btn red big" data-act="pull" data-n="1">1회 뽑기<br><small>' + ico('ticket') + '1</small></button><button class="btn gold big" data-act="pull" data-n="10">10회 뽑기<br><small>' + ico('ticket') + '10 · 중급 이상 1마리 보장</small></button></div>' +
       '<p class="mut">뽑기권 보유: ' + ico('ticket') + '<b>' + d.tickets + '</b> <button class="btn xs" data-act="go" data-to="shop">뽑기권 구하기</button></p></div>' +
-      '<div class="win rates"><h3>등급별 확률 / 등장 포켓몬</h3>' + rows + '<div class="btnrow"><button class="btn sm" data-act="pool">전체 목록 (' + PTD.GACHA_POOL.reduce(function (n, a) { return n + a.length; }, 0) + '종)</button></div><p class="mut">포켓몬 <b>관동·조토 전부</b>가 뽑기에 나옵니다. 같은 포켓몬이 또 나오면 <b>중복 조각</b>이 되어 각성(★)에 쓰입니다. 진화형(리자몽 등)을 바로 뽑을 수도 있어요.</p></div></div>';
+      '<div class="win rates"><h3>등급별 확률</h3>' + rows + '<div class="btnrow"><button class="btn sm" data-act="pool">전체 목록 보기</button></div><p class="mut">뽑기 포켓몬은 <b>1시간마다</b> 바뀝니다. 최종진화·전설 등 강한 포켓몬은 <b>상급</b>, 중간 진화는 <b>중급</b>, 기본형은 <b>하급</b>이에요. 같은 포켓몬이 또 나오면 <b>중복 조각</b>이 되어 각성(★)·진화에 쓰입니다.</p></div></div>';
   }
+  setInterval(function () {
+    const t = document.getElementById('bnTimer'); if (!t) return;
+    if (Game.banner().nextAt - Date.now() <= 0 || t.dataset.h && +t.dataset.h !== Game.hourIdx()) { if (!UI.modals.length && UI.cur === 'gacha') UI.go('gacha'); return; }
+    t.dataset.h = Game.hourIdx(); t.textContent = leftText();
+  }, 1000);
   function poolModal() {
-    const d = D();
-    const h = PTD.RARITY.map(function (r) {
-      return '<div class="pool-g"><span class="rtag" style="background:' + r.color + '">' + r.name + ' ' + r.rate + '%</span><div class="pool-grid">' + PTD.GACHA_POOL[r.id].map(function (id) {
-        const own = !!d.owned[id]; return '<div class="pcell' + (own ? ' own' : '') + '" title="' + esc(SP[id].name) + '">' + spr(id, 36) + '<small>' + String(SP[id].no).padStart(3, '0') + '</small></div>';
+    const d = D(), bn = Game.banner(), pick = {};
+    bn.picks.forEach(function (p) { p.ids.forEach(function (i) { pick[i] = 1; }); });
+    const h = Game.GRADES.slice().reverse().map(function (r) {
+      return '<div class="pool-g"><span class="rtag" style="background:' + r.color + '">' + r.name + ' ' + r.rate + '%</span><div class="pool-grid">' + Game.gradePool(r.id).map(function (id) {
+        const own = !!d.owned[id]; return '<div class="pcell' + (own ? ' own' : '') + (pick[id] ? ' pick' : '') + '" title="' + esc(SP[id].name) + '">' + spr(id, 36) + '<small>' + String(SP[id].no).padStart(3, '0') + '</small></div>';
       }).join('') + '</div></div>';
     }).join('');
-    UI.modal('<h3>뽑기 포켓몬 전체 목록</h3><p class="mut">밝게 보이는 포켓몬이 보유 중입니다.</p><div class="pool-wrap">' + h + '</div><div class="btnrow"><button class="btn red" data-act="mclose">닫기</button></div>', 'wide');
+    UI.modal('<h3>뽑기 포켓몬 전체 목록</h3><p class="mut">테두리 강조 = 이번 시간 픽업 / 밝게 = 보유 중</p><div class="pool-wrap">' + h + '</div><div class="btnrow"><button class="btn red" data-act="mclose">닫기</button></div>', 'wide');
     Sprites.paintAll(document);
   }
   UI.playGacha = function (results) {
