@@ -1,326 +1,234 @@
 /* ============================================================
-   battle.js - 전투 로직 (경로·웨이브·타워·투사체·상태이상)
-   DOM/Canvas를 전혀 사용하지 않는 순수 로직입니다.
-   화면 표시는 render.js, 버튼/메뉴는 ui.js가 담당합니다.
+   battle-ui.js - 전투 화면 컨트롤러 (HUD, 입력, 슬롯, 결과 창)
+   Battle(로직) + Renderer(그리기) + DOM(HUD)을 이어 주는 얇은 계층입니다.
    ============================================================ */
 (function (g) {
   'use strict';
-  const PTD = g.PTD, C = PTD.CFG, T = C.TILE, SP = PTD.SPECIES, EN = PTD.ENEMIES;
+  const PTD = g.PTD, C = PTD.CFG, T = C.TILE, SP = PTD.SPECIES, Game = PTD.Game, Save = PTD.Save, Sound = PTD.Sound, UI = PTD.UI;
+  const $ = UI.$, esc = UI.esc, fmt = UI.fmt, ico = UI.ico, spr = UI.spr;
+  const B = UI.B = { b: null, view: { selSlot: null, hover: null, selTower: null, target: null }, speed: 1, paused: false, last: 0, ended: false, finalized: false,
+    skey: '', pkey: '', hud: {}, stageId: 0, canvas: null, ctx: null, wired: false, hoverT: 0 };
+  const H = UI.handlers;
 
-  function mulberry(seed) {
-    let a = seed >>> 0;
-    return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  function fit() {
+    const wrap = $('#stageWrap'), cv = B.canvas; if (!wrap || !cv) return;
+    const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
+    const s = Math.min(w / C.W, h / C.H); cv.style.width = Math.floor(C.W * s) + 'px'; cv.style.height = Math.floor(C.H * s) + 'px';
   }
-  const DECO_BLOCK = { grass: 'tree', cave: 'stal', rock: 'stal', beach: 'palm', haunted: 'grave', volcano: 'lava', city: 'pylon', psychic: 'crystal', league: 'crystal', snow: 'stal', earth: 'boulder' };
+  function tileFrom(e) {
+    const r = B.canvas.getBoundingClientRect(); const x = (e.clientX - r.left) * (C.W / r.width), y = (e.clientY - r.top) * (C.H / r.height);
+    return { c: Math.floor(x / T), r: Math.floor(y / T) };
+  }
+  function setHud(id, val) { if (B.hud[id] === val) return; B.hud[id] = val; const el = $('#' + id); if (el) el.textContent = val; }
+  function banner(text, cls) {
+    const el = $('#banner'); if (!el) return; el.textContent = text; el.className = 'banner'; void el.offsetWidth; el.className = 'banner show ' + (cls || '');
+  }
 
-  /** 스테이지 정의 -> 지도 데이터(경로 타일, 장애물, 장식) */
-  PTD.buildMap = function (stage) {
-    const cols = C.COLS, rows = C.ROWS, grid = [];
-    for (let r = 0; r < rows; r++) { const row = []; for (let c = 0; c < cols; c++) row.push({ path: false, block: null, deco: 0 }); grid.push(row); }
-    const wp = stage.path, pts = [], segs = [];
-    wp.forEach(function (p) { pts.push({ x: (p[0] + 0.5) * T, y: (p[1] + 0.5) * T }); });
-    let total = 0;
-    for (let i = 0; i < wp.length - 1; i++) {
-      const a = wp[i], b = wp[i + 1], dc = Math.sign(b[0] - a[0]), dr = Math.sign(b[1] - a[1]);
-      let c = a[0], r = a[1];
-      for (let n = 0; n < 64; n++) {
-        if (r >= 0 && r < rows && c >= 0 && c < cols) grid[r][c].path = true;
-        if (c === b[0] && r === b[1]) break; c += dc; r += dr;
+  function wire() {
+    if (B.wired) return; B.wired = true;
+    B.canvas = $('#gameCanvas'); B.ctx = B.canvas.getContext('2d');
+    const cv = B.canvas;
+    cv.addEventListener('pointermove', function (e) {
+      if (!B.b || e.pointerType === 'touch') return; const t = tileFrom(e); B.view.hover = (t.c >= 0 && t.r >= 0 && t.c < C.COLS && t.r < C.ROWS) ? t : null;
+    });
+    cv.addEventListener('pointerleave', function () { B.view.hover = null; });
+    cv.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); const b = B.b; if (!b) return; Sound.unlock();
+      const t = tileFrom(e); if (e.pointerType === 'touch') { B.view.hover = t; clearTimeout(B.hoverT); B.hoverT = setTimeout(function () { B.view.hover = null; }, 500); }
+      if (b.state === 'won' || b.state === 'lost' || B.paused) return;
+      const tw = b.towerAt(t.c, t.r);
+      if (tw) { B.view.selTower = tw; B.view.selSlot = null; Sound.play('click'); return; }
+      if (B.view.selSlot != null) { // 1) 캐릭 선택 2) 칸 선택 3) 설치 버튼
+        if (b.canPlaceAt(t.c, t.r)) { B.view.target = { c: t.c, r: t.r }; Sound.play('click'); } else UI.toast('여기에는 설치할 수 없어요.', true);
+        return;
       }
-      const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-      segs.push({ x0: pts[i].x, y0: pts[i].y, x1: pts[i + 1].x, y1: pts[i + 1].y, len: len, start: total }); total += len;
-    }
-    const R = mulberry(stage.id * 7919 + 13), near = [], far = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      if (grid[r][c].path) continue;
-      let adj = false;
-      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < rows && cc >= 0 && cc < cols && grid[rr][cc].path) adj = true; }
-      (adj ? near : far).push([c, r]);
-    }
-    const shuffle = function (a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
-    shuffle(far); shuffle(near);
-    const kind = DECO_BLOCK[stage.theme] || 'tree';
-    far.slice(0, 11).forEach(function (p) { grid[p[1]][p[0]].block = kind; });
-    near.slice(0, 3).forEach(function (p) { grid[p[1]][p[0]].block = kind; });
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const t = grid[r][c]; if (!t.path && !t.block && R() < 0.3) t.deco = 1 + Math.floor(R() * 3); }
-    return { grid: grid, pts: pts, segs: segs, len: total, cols: cols, rows: rows };
+      B.view.selTower = null;
+    });
+    $('#slots').addEventListener('click', function (e) {
+      const el = e.target.closest('[data-slot]'); if (!el || !B.b) return; selectSlot(Number(el.dataset.slot));
+    });
+    g.addEventListener('resize', fit); g.addEventListener('orientationchange', function () { setTimeout(fit, 200); });
+    if (g.ResizeObserver) new ResizeObserver(fit).observe($('#stageWrap'));
+    document.addEventListener('keydown', function (e) {
+      if (UI.cur !== 'battle' || !B.b) return;
+      if (/^[1-6]$/.test(e.key)) { if (!B.paused) selectSlot(Number(e.key) - 1); }
+      else if (e.key === ' ') { e.preventDefault(); if (!B.ended) togglePause(); }
+      else if (e.key === 'Escape') { B.view.selSlot = null; B.view.selTower = null; B.view.target = null; }
+    });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && UI.cur === 'battle' && B.b && !B.ended && !B.paused) togglePause(); });
+  }
+  function selectSlot(i) {
+    const b = B.b; if (!b || B.paused || b.state === 'won' || b.state === 'lost') return; const s = b.team[i]; if (!s) return;
+    if (B.view.selSlot === i) { B.view.selSlot = null; B.view.target = null; return; }
+    if (s.placed >= C.MAX_COPIES) { UI.toast('더 이상 배치할 수 없습니다. (최대 ' + C.MAX_COPIES + ')', true); return; }
+    if (b.coins < b.slotCost(i)) { UI.toast('코인이 부족합니다.', true); return; }
+    B.view.selSlot = i; B.view.selTower = null; Sound.play('click');
+  }
+
+  UI.startBattle = function (stageId) {
+    const stage = PTD.stageById(stageId); if (!stage) return;
+    const team = Game.teamEntries(); if (!team.length) { UI.toast('편성된 포켓몬이 없습니다.', true); return; }
+    wire(); UI.closeAll(); const s = Save.data.settings;
+    B.stageId = stageId; B.b = new PTD.Battle(stage, team, { quality: s.quality, dmgText: s.dmgText });
+    B.view = { selSlot: null, hover: null, selTower: null, target: null }; B.speed = s.speed; B.paused = false; B.ended = false; B.finalized = false; B.skey = ''; B.pkey = ''; B.hud = {};
+    B.last = performance.now(); UI.cur = 'battle'; UI.showScreen('battle'); fit(); PTD.Renderer.prepare(B.b);
+    $('#btnSpeed').textContent = 'x' + B.speed; $('#stageName').textContent = stage.name; UI.musicName = 'battle'; Sound.music('battle');
+    setTimeout(fit, 50); updateHud(); buildSlots(true); buildPanel(true);
   };
+  UI.leaveBattle = function (to) { B.b = null; UI.closeAll(); UI.go(to || 'stages'); };
 
-  function posAt(map, e) {
-    const s = map.segs; let i = e.seg;
-    while (i < s.length - 1 && e.dist > s[i].start + s[i].len) i++;
-    e.seg = i; const sg = s[i], k = Math.min(1, Math.max(0, (e.dist - sg.start) / sg.len));
-    e.x = sg.x0 + (sg.x1 - sg.x0) * k; e.y = sg.y0 + (sg.y1 - sg.y0) * k;
+  /* ---------- HUD ---------- */
+  function updateHud() {
+    const b = B.b; setHud('hudLives', b.lives + '/' + b.maxLives); setHud('hudCoins', fmt(Math.floor(b.coins)));
+    setHud('hudWave', 'WAVE ' + Math.max(1, b.wave) + '/' + b.totalWaves);
+    const bar = $('#hudWaveBar'), pct = Math.round(b.wave / b.totalWaves * 100) + '%'; if (B.hud.bar !== pct) { B.hud.bar = pct; bar.style.width = pct; }
+    const bw = $('#btnWave'); let txt, dim = false, hide = false;
+    if (b.state === 'won' || b.state === 'lost') hide = true;
+    else if (b.state === 'prep') txt = '전투 시작';
+    else if (b.canCallNext) txt = '다음 웨이브 ' + Math.ceil(b.nextIn) + '초';
+    else { txt = '최종 웨이브!'; dim = true; }
+    const k = hide + '|' + txt + '|' + dim; if (B.hud.bw !== k) { B.hud.bw = k; bw.style.display = hide ? 'none' : ''; bw.textContent = txt || ''; bw.classList.toggle('dim', dim); bw.classList.toggle('pulse', b.state === 'prep'); }
+    const lv = $('#hudLivesBox'); if (lv) lv.classList.toggle('danger', b.lives <= b.maxLives * 0.3);
+  }
+  function buildSlots(force) {
+    const b = B.b, sel = B.view.selSlot;
+    const key = b.team.map(function (s, i) { return s.placed + (b.coins >= b.slotCost(i) ? 'a' : 'n'); }).join(',') + '|' + sel;
+    if (!force && key === B.skey) return; B.skey = key;
+    $('#slots').innerHTML = b.team.map(function (s, i) {
+      const sp = SP[s.sid], cost = b.slotCost(i), maxed = s.placed >= C.MAX_COPIES, aff = b.coins >= cost;
+      return '<button class="slot r' + sp.rarity + (sel === i ? ' sel' : '') + ((!aff || maxed) ? ' dim' : '') + '" data-slot="' + i + '">' + spr(s.sid, 36) + '<span class="sn">' + esc(sp.name) + (sp.atkType === 'splash' ? ' <b class="aoe">범위</b>' : '') + '</span><span class="sc">' + (maxed ? 'MAX' : ico('coin') + cost) + '</span><i class="cnt">' + s.placed + '/' + C.MAX_COPIES + '</i><i class="kb">' + (i + 1) + '</i></button>';
+    }).join('');
+    PTD.Sprites.paintAll($('#slots'));
+  }
+  function aoeTag(sp) { return sp.atkType === 'splash' ? '<span class="aoe">범위 공격</span> ' : sp.atkType === 'chain' ? '<span class="aoe">연쇄 공격</span> ' : sp.atkType === 'multi' ? '<span class="aoe">다중 공격</span> ' : ''; }
+  function buildPanel(force) {
+    const b = B.b; let t = B.view.selTower; if (t && b.towers.indexOf(t) < 0) { B.view.selTower = t = null; }
+    const key = t ? t.uid + '|' + t.tier + '|' + t.mode + '|' + (b.coins >= b.upgradeCost(t)) + '|' + b.sellValue(t) : 'hint|' + b.state + '|' + B.view.selSlot + '|' + (B.view.target ? B.view.target.c + ',' + B.view.target.r : '') + '|' + (b.coins >= (B.view.selSlot != null ? b.slotCost(B.view.selSlot) : 0));
+    if (!force && key === B.pkey) return; B.pkey = key; const el = $('#dockInfo');
+    if (!t) {
+      let msg;
+      if (B.view.selSlot != null) {
+        const s = b.team[B.view.selSlot], cs = b.slotCost(B.view.selSlot), tg = B.view.target, ok = tg && b.canPlaceAt(tg.c, tg.r) && b.coins >= cs;
+        msg = '<b>' + esc(SP[s.sid].name) + '</b> ' + aoeTag(SP[s.sid]) + (tg ? '— 이 자리에 설치할까요?' : '— 설치할 칸을 눌러 주세요') +
+          '<div class="tp-btns"><button class="btn xs ' + (ok ? 'blue' : 'dim') + '" data-act="bplace">설치 ' + ico('coin') + cs + '</button><button class="btn xs" data-act="bcancel">취소</button></div>';
+      }
+      else if (b.state === 'prep') msg = '아래 슬롯에서 포켓몬을 고르고 칸을 눌러 배치하세요. 준비가 끝나면 <b>전투 시작</b>!';
+      else msg = '배치된 포켓몬을 누르면 강화·판매할 수 있어요. 웨이브는 자동으로 이어집니다.';
+      el.innerHTML = '<div class="hintline">' + msg + '</div>'; el.classList.remove('tp'); return;
+    }
+    const sp = t.sp, cost = b.upgradeCost(t), stars = [];
+    for (let i = 0; i < C.MAX_TIER; i++) stars.push('<i class="ico star' + (i < t.tier ? '' : ' off') + '"></i>');
+    el.classList.add('tp');
+    el.innerHTML = '<div class="tp-main">' + spr(t.sid, 40) + '<div><b>' + esc(sp.name) + '</b> <span class="mut">Lv.' + b.team[t.slot].lv + '</span> ' + aoeTag(sp) + '<div class="stars">' + stars.join('') + '</div></div></div>' +
+      '<div class="tp-stats"><span>공격 <b>' + t.st.atk.toFixed(1) + '</b></span><span>속도 <b>' + t.st.spd.toFixed(2) + '</b></span><span>사거리 <b>' + t.st.range.toFixed(1) + '</b></span></div>' +
+      '<div class="tp-btns"><button class="btn xs blue ' + (t.tier >= C.MAX_TIER || b.coins < cost ? 'dim' : '') + '" data-act="bup">' + (t.tier >= C.MAX_TIER ? '최대 강화' : '강화 ' + ico('coin') + cost) + '</button>' +
+      '<button class="btn xs" data-act="bmode">' + PTD.TARGET_NAMES[t.mode] + '</button><button class="btn xs red" data-act="bsell">판매 +' + b.sellValue(t) + '</button><button class="btn xs" data-act="bclose">닫기</button></div>';
+    PTD.Sprites.paintAll(el);
   }
 
-  const PROJ_SPEED = { bolt: 560, wind: 440, sonic: 400, shadow: 300, psy: 360, ice: 360, dragon: 340, quake: 420, rock: 280, leaf: 330, ember: 300, bubble: 300, normal: 380 };
-  const MODES = ['first', 'strong', 'weak', 'close'];
-  PTD.TARGET_MODES = MODES;
-  PTD.TARGET_NAMES = { first: '선두', strong: '강한 적', weak: '약한 적', close: '가까운 적' };
-
-  class Battle {
-    constructor(stage, team, opts) {
-      opts = opts || {};
-      this.stage = stage; this.map = PTD.buildMap(stage); this.waves = PTD.genWaves(stage);
-      this.team = team.map(function (t) { return { sid: t.sid, lv: t.lv, star: t.star, placed: 0 }; });
-      this.lives = this.maxLives = stage.lives; this.coins = stage.coins;
-      this.towers = []; this.enemies = []; this.projs = []; this.fx = []; this.events = [];
-      this.time = 0; this.state = 'prep'; this.wave = 0; this.totalWaves = stage.waves;
-      this.queue = []; this.nextAt = 0; this.waveInfo = {}; this.uid = 1;
-      this.lifeBonusGiven = false; this.revived = false; this.shake = 0;
-      this.quality = opts.quality === 0 ? 0 : 1; this.dmgText = opts.dmgText !== false;
-      this.stats = { kills: 0, leaks: 0, coinsEarned: 0, bossKills: 0, wavesCleared: 0, damage: 0 };
-      this.seen = {};
-    }
-
-    emit(type, data) { if (this.events.length < 300) this.events.push(Object.assign({ type: type }, data || {})); }
-    addFx(o) { if (this.fx.length < 260) { o.t = 0; this.fx.push(o); } }
-    gain(n) { this.coins += n; this.stats.coinsEarned += n; }
-
-    /* ---------- 웨이브 ---------- */
-    get nextIn() { return Math.max(0, this.nextAt - this.time); }
-    get canCallNext() { return this.state === 'play' && this.wave < this.totalWaves; }
-    startWave() {
-      if (this.state === 'won' || this.state === 'lost' || this.wave >= this.totalWaves) return false;
-      if (this.state === 'prep') this.state = 'play';
-      const w = this.waves[this.wave]; this.wave++;
-      if (w.w > 1) { const pb = 10 + (w.w - 1) * 3; this.gain(pb); this.emit('waveClear', { w: w.w - 1, bonus: pb }); } // 웨이브 하나를 넘길 때마다 수입
-      let wg = 0; // 재물 캐릭터(나옹 계열)의 웨이브 수입
-      for (const t of this.towers) { const g = t.sp.fx && t.sp.fx.waveGold; if (g) wg += Math.round(g.amt * (1 + 0.2 * (this.team[t.slot].star || 0) + 0.5 * (t.tier || 0))); }
-      if (wg > 0) { this.gain(wg); this.emit('waveGold', { n: wg }); }
-      const info = this.waveInfo[w.w] = { left: 0 }; let last = this.time;
-      for (const gr of w.groups) for (let i = 0; i < gr.n; i++) {
-        const at = this.time + gr.delay + i * gr.gap; last = Math.max(last, at);
-        this.queue.push({ at: at, e: gr.e, hpMul: w.hpMul, w: w.w }); info.left++;
-      }
-      this.queue.sort(function (a, b) { return a.at - b.at; });
-      this.nextAt = last + C.WAVE_GAP;
-      this.emit('wave', { w: w.w, boss: w.boss });
-      return true;
-    }
-    /** 다음 웨이브를 앞당겨 호출 - 남은 대기시간만큼 보너스 코인 */
-    callNext() {
-      if (!this.canCallNext) return false;
-      const bonus = Math.floor(this.nextIn * 0.6); this.startWave();
-      if (bonus > 0) { this.gain(bonus); this.emit('bonus', { n: bonus }); }
-      return true;
-    }
-    waveDone(w) {
-      const info = this.waveInfo[w]; if (!info) return;
-      info.left--;
-      if (info.left === 0) { this.stats.wavesCleared++; if (w >= this.totalWaves) { const b = 10 + w * 3; this.gain(b); this.emit('waveClear', { w: w, bonus: b }); } }
-    }
-    spawnEnemy(q) {
-      const def = EN[q.e]; if (!def) { this.waveDone(q.w); return; }
-      const hp = def.kind === 'boss' ? def.hp : def.hp * q.hpMul;
-      const e = { uid: this.uid++, id: q.e, def: def, hp: hp, maxHp: hp, dist: 0, seg: 0, x: 0, y: 0, w: q.w, slowT: 0, slowF: 1, stunT: 0, stunKind: '', burnT: 0, burnDps: 0,
-        poisonT: 0, poisonDps: 0, stacks: 0, curseT: 0, curseM: 1, flash: 0, dead: false, ph: Math.random() * 6, scale: def.scale || 1 };
-      e.rw = def.kind === 'boss' ? def.reward : Math.round(def.reward * (1 + 0.07 * (q.w - 1)));
-      posAt(this.map, e); this.enemies.push(e);
-      if (!this.seen[def.sprite]) { this.seen[def.sprite] = 1; this.emit('seen', { id: def.sprite }); }
-      if (def.kind === 'boss') { this.shake = 0.4; this.emit('boss', { name: def.name }); }
-    }
-
-    /* ---------- 배치 / 강화 / 판매 ---------- */
-    towerAt(c, r) { for (const t of this.towers) if (t.col === c && t.row === r) return t; return null; }
-    canPlaceAt(c, r) {
-      if (c < 0 || r < 0 || c >= this.map.cols || r >= this.map.rows) return false;
-      const t = this.map.grid[r][c]; return !t.path && !t.block && !this.towerAt(c, r);
-    }
-    slotCost(i) {
-      const s = this.team[i]; if (!s) return 0; const m = C.COPY_COST[Math.min(s.placed, C.COPY_COST.length - 1)];
-      return Math.round(SP[s.sid].cost * m / 5) * 5;
-    }
-    place(i, c, r) {
-      if (this.state === 'won' || this.state === 'lost') return { ok: false, reason: '전투가 끝났습니다.' };
-      const s = this.team[i]; if (!s) return { ok: false, reason: '포켓몬을 선택하세요.' };
-      if (s.placed >= C.MAX_COPIES) return { ok: false, reason: '더 이상 배치할 수 없습니다. (최대 ' + C.MAX_COPIES + ')' };
-      if (!this.canPlaceAt(c, r)) return { ok: false, reason: '여기에는 배치할 수 없습니다.' };
-      const cost = this.slotCost(i); if (this.coins < cost) return { ok: false, reason: '코인이 부족합니다.' };
-      this.coins -= cost; s.placed++;
-      const sp = SP[s.sid];
-      const t = { uid: this.uid++, slot: i, sid: s.sid, sp: sp, col: c, row: r, x: (c + 0.5) * T, y: (r + 0.5) * T, tier: 0, spent: cost, cd: 0.3, anim: 0, shots: 0,
-        mode: 'first', spawnT: 0.5, placedAt: this.time, facing: 0, st: null };
-      this.refresh(t); this.towers.push(t);
-      if (sp.fx.lives && !this.lifeBonusGiven) { this.lifeBonusGiven = true; this.lives += sp.fx.lives; this.maxLives += sp.fx.lives; this.emit('lives', { n: sp.fx.lives }); }
-      this.addFx({ k: 'ball', x: t.x, y: t.y, life: 0.5 });
-      this.emit('place'); return { ok: true, tower: t };
-    }
-    refresh(t) {
-      const s = this.team[t.slot]; t.st = PTD.Game.calcStats(s.sid, s.lv, s.star, t.tier); t.rangePx = t.st.range * T;
-    }
-    upgradeCost(t) { return t.tier >= C.MAX_TIER ? 0 : Math.round(t.sp.cost * C.TIER_COST[t.tier] / 5) * 5; }
-    upgrade(t) {
-      if (t.tier >= C.MAX_TIER) return { ok: false, reason: '최대 강화입니다.' };
-      const c = this.upgradeCost(t); if (this.coins < c) return { ok: false, reason: '코인이 부족합니다.' };
-      this.coins -= c; t.spent += c; t.tier++; this.refresh(t); t.spawnT = 0.3;
-      this.addFx({ k: 'ring', x: t.x, y: t.y, r0: 6, r1: 34, life: 0.4, color: '#ffe060' }); this.emit('upgrade'); return { ok: true };
-    }
-    sellValue(t) { return (this.time - t.placedAt < 5) ? t.spent : Math.floor(t.spent * 0.7); }
-    sell(t) {
-      const i = this.towers.indexOf(t); if (i < 0) return { ok: false };
-      const v = this.sellValue(t); this.coins += v; this.towers.splice(i, 1); this.team[t.slot].placed--;
-      this.addFx({ k: 'ring', x: t.x, y: t.y, r0: 4, r1: 22, life: 0.3, color: '#ffffff' }); this.emit('sell'); return { ok: true, value: v };
-    }
-    cycleMode(t) { t.mode = MODES[(MODES.indexOf(t.mode) + 1) % MODES.length]; return t.mode; }
-
-    /* ---------- 갱신 ---------- */
-    update(dt) {
-      if (this.state === 'won' || this.state === 'lost') { this.updateFx(dt); return; }
-      this.time += dt; if (this.shake > 0) this.shake -= dt;
-      while (this.queue.length && this.queue[0].at <= this.time) this.spawnEnemy(this.queue.shift());
-      if (this.state === 'play' && this.wave < this.totalWaves && this.time >= this.nextAt) this.startWave();
-      this.updateEnemies(dt); this.updateTowers(dt); this.updateProjs(dt); this.updateFx(dt);
-      let j = 0; for (let i = 0; i < this.enemies.length; i++) { const e = this.enemies[i]; if (!e.dead) this.enemies[j++] = e; } this.enemies.length = j;
-      if (this.state === 'play' && this.wave >= this.totalWaves && !this.queue.length && !this.enemies.length) this.finish(true);
-    }
-    finish(won) { if (this.state === 'won' || this.state === 'lost') return; this.state = won ? 'won' : 'lost'; this.emit(won ? 'win' : 'lose'); }
-
-    updateEnemies(dt) {
-      const en = this.enemies, len = this.map.len;
-      for (let i = 0; i < en.length; i++) {
-        const e = en[i]; if (e.dead) continue;
-        if (e.flash > 0) e.flash -= dt;
-        if (e.burnT > 0) { e.burnT -= dt; this.dot(e, e.burnDps * dt); if (e.burnT <= 0) e.burnDps = 0; }
-        if (e.poisonT > 0) { e.poisonT -= dt; this.dot(e, e.poisonDps * e.stacks * dt); if (e.poisonT <= 0) { e.stacks = 0; e.poisonDps = 0; } }
-        if (e.slowT > 0) e.slowT -= dt; if (e.stunT > 0) e.stunT -= dt; if (e.curseT > 0) e.curseT -= dt;
-        if (e.dead) continue;
-        let sp = e.def.speed; if (e.stunT > 0) sp = 0; else if (e.slowT > 0) sp *= e.slowF;
-        e.dist += sp * dt; e.ph += dt * (3 + sp * 0.06);
-        if (e.dist >= len) { this.leak(e); continue; }
-        posAt(this.map, e);
+  /* ---------- 이벤트 / 종료 ---------- */
+  function drain() {
+    const b = B.b, ev = b.events;
+    for (let i = 0; i < ev.length; i++) {
+      const e = ev[i];
+      switch (e.type) {
+        case 'shot': Sound.play('shot'); break; case 'hit': Sound.play('hit'); break; case 'kill': Sound.play(e.boss ? 'win' : 'kill'); break;
+        case 'place': Sound.play('place'); break; case 'upgrade': Sound.play('upgrade'); break; case 'sell': Sound.play('sell'); break; case 'coin': Sound.play('coin'); break; case 'special': Sound.play('special'); break;
+        case 'leak': Sound.play('leak'); { const w = $('#stageWrap'); w.classList.add('hurt'); setTimeout(function () { w.classList.remove('hurt'); }, 220); } break;
+        case 'wave': Sound.play('wave'); banner(e.boss ? 'FINAL WAVE ' + e.w : 'WAVE ' + e.w, e.boss ? 'boss' : ''); break;
+        case 'boss': Sound.play('boss'); { const st = B.b.stage; banner(st.raid ? '레이드 보스 ' + e.name + ' 등장!' : st.league ? '최후의 상대 ' + e.name + ' 등장!' : '관장 ' + st.leader + '의 ' + e.name + ' 등장!', 'boss'); } break;
+        case 'lives': UI.toast('든든한 몸! 생명력 +' + e.n); break;
+        case 'waveClear': UI.toast('웨이브 통과! +' + e.bonus + ' 코인'); break;
+        case 'bonus': UI.toast('빠른 호출 보너스 +' + e.n + ' 코인'); break;
+        case 'waveGold': UI.toast('나옹 계열 수입 +' + e.n + ' 코인'); break;
+        case 'seen': { const d = Save.data.dex; if (!d[e.id]) { d[e.id] = 'seen'; Save.commit(); const n = (PTD.dexList().filter(function (x) { return x.id === e.id; })[0] || {}).name; if (n) UI.toast('도감 등록: ' + n); } } break;
+        case 'win': if (!B.ended) { B.ended = true; Sound.play('win'); banner('STAGE CLEAR!', 'win'); setTimeout(winStory, 1500); } break;
+        case 'lose': if (!B.ended) { B.ended = true; Sound.play('lose'); banner('GAME OVER', 'lose'); setTimeout(showDefeat, 1300); } break;
       }
     }
-    dot(e, n) { e.hp -= n; this.stats.damage += n; if (e.hp <= 0) this.kill(e); }
-    leak(e) {
-      e.dead = true; this.lives -= e.def.atk; this.stats.leaks++; this.shake = 0.25;
-      this.addFx({ k: 'txt', x: Math.min(C.W - 20, Math.max(20, e.x)), y: Math.min(C.H - 20, Math.max(20, e.y)), life: 1, text: '-' + e.def.atk, color: '#ff4040', big: true });
-      this.emit('leak'); this.waveDone(e.w);
-      if (this.lives <= 0) { this.lives = 0; this.finish(false); }
-    }
-    kill(e) {
-      if (e.dead) return; e.dead = true;
-      const r = e.rw; this.gain(r); this.stats.kills++;
-      const boss = e.def.kind === 'boss'; if (boss) this.stats.bossKills++;
-      this.emit('kill', { boss: boss }); this.puff(e.x, e.y, boss ? 18 : 6, '#ffffff');
-      if (this.dmgText) this.addFx({ k: 'txt', x: e.x, y: e.y - 6, life: 0.8, text: '+' + r, color: '#ffd84a', small: true });
-      if (boss) { this.shake = 0.5; this.addFx({ k: 'ring', x: e.x, y: e.y, r0: 10, r1: 90, life: 0.6, color: '#ffffff' }); }
-      this.waveDone(e.w);
-    }
-    puff(x, y, n, color) {
-      if (this.quality === 0) return;
-      for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 30 + Math.random() * 70; this.addFx({ k: 'p', x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: 0.35 + Math.random() * 0.3, color: color, size: 2 + (Math.random() * 2 | 0) }); }
-    }
-
-    updateTowers(dt) {
-      for (let i = 0; i < this.towers.length; i++) {
-        const t = this.towers[i];
-        if (t.anim > 0) t.anim -= dt; if (t.spawnT > 0) { t.spawnT -= dt; continue; }
-        if (t.sp.fx && t.sp.fx.noAttack) continue; // 재물 캐릭터는 공격하지 않음
-        t.cd -= dt; if (t.cd > 0) continue;
-        const list = this.targets(t, t.sp.atkType === 'multi' ? t.sp.multi : 1);
-        if (!list.length) { t.cd = 0; continue; }
-        this.fire(t, list); t.cd = 1 / t.st.spd;
-      }
-    }
-    targets(t, n) {
-      const rr = t.rangePx + 6, rr2 = rr * rr, out = [];
-      for (const e of this.enemies) { if (e.dead) continue; const dx = e.x - t.x, dy = e.y - t.y, d2 = dx * dx + dy * dy; if (d2 <= rr2) { e._d = d2; out.push(e); } }
-      if (!out.length) return out;
-      const m = t.mode;
-      out.sort(m === 'first' ? function (a, b) { return b.dist - a.dist; } : m === 'strong' ? function (a, b) { return b.hp - a.hp; } : m === 'weak' ? function (a, b) { return a.hp - b.hp; } : function (a, b) { return a._d - b._d; });
-      return out.slice(0, n);
-    }
-    fire(t, list) {
-      const sp = t.sp; t.shots++; t.anim = 0.16; t.facing = Math.atan2(list[0].y - t.y, list[0].x - t.x);
-      let dmg = t.st.atk, radius = sp.radius, big = false, crit = false;
-      if (sp.special && t.shots % sp.special.every === 0) { dmg *= sp.special.mul; radius = sp.special.r; big = true; this.emit('special'); this.shake = 0.15; }
-      if (sp.fx.crit && Math.random() < sp.fx.crit.ch) { dmg *= sp.fx.crit.mul; crit = true; }
-      if (sp.atkType === 'chain') this.chain(t, list[0], dmg, crit);
-      else if (sp.atkType === 'multi') { for (const e of list) this.shoot(t, e, dmg, radius, big, crit); }
-      else this.shoot(t, list[0], dmg, radius, big, crit);
-      if (sp.fx.coin && Math.random() < sp.fx.coin.ch) {
-        this.gain(sp.fx.coin.amt); this.emit('coin');
-        if (this.dmgText) this.addFx({ k: 'txt', x: t.x, y: t.y - 20, life: 0.7, text: '+' + sp.fx.coin.amt, color: '#ffd84a', small: true });
-      }
-      this.emit('shot', { kind: sp.proj });
-    }
-    shoot(t, e, dmg, radius, big, crit) {
-      this.projs.push({ x: t.x, y: t.y - 6, px: t.x, py: t.y - 6, target: e, tx: e.x, ty: e.y, speed: PROJ_SPEED[t.sp.proj] || 320, dmg: dmg, radius: radius, big: big, crit: crit,
-        kind: t.sp.proj, owner: t, type: t.sp.type, fx: t.sp.fx, baseAtk: t.st.atk, done: false, ang: 0 });
-    }
-    chain(t, first, dmg, crit) {
-      const hit = [first], pts = [{ x: t.x, y: t.y - 8 }, { x: first.x, y: first.y }]; let cur = first;
-      for (let i = 1; i < t.sp.chain; i++) {
-        let best = null, bd = 95 * 95;
-        for (const e of this.enemies) { if (e.dead || hit.indexOf(e) >= 0) continue; const dx = e.x - cur.x, dy = e.y - cur.y, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = e; } }
-        if (!best) break; hit.push(best); pts.push({ x: best.x, y: best.y }); cur = best;
-      }
-      const pseudo = { owner: t, type: t.sp.type, fx: t.sp.fx, baseAtk: t.st.atk, crit: crit };
-      hit.forEach(function (e, i) { this.damage(e, dmg * Math.pow(0.85, i), pseudo, true); this.applyFx(e, pseudo); }, this);
-      this.addFx({ k: 'bolt', pts: pts, life: 0.2, color: t.sid === 'zapdos' ? '#fff6a0' : '#ffe84a' });
-    }
-    updateProjs(dt) {
-      const ps = this.projs;
-      for (let i = 0; i < ps.length; i++) {
-        const p = ps[i]; if (p.target && !p.target.dead) { p.tx = p.target.x; p.ty = p.target.y; }
-        const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), step = p.speed * dt;
-        p.px = p.x; p.py = p.y;
-        if (d <= step + 3) { this.hit(p); p.done = true; } else { p.x += dx / d * step; p.y += dy / d * step; p.ang = Math.atan2(dy, dx); }
-      }
-      let j = 0; for (let i = 0; i < ps.length; i++) if (!ps[i].done) ps[j++] = ps[i]; ps.length = j;
-    }
-    hit(p) {
-      if (p.radius > 0) {
-        this.addFx({ k: 'ring', x: p.tx, y: p.ty, r0: 4, r1: p.radius, life: 0.28, color: this.typeColor(p.type) });
-        this.puff(p.tx, p.ty, p.big ? 12 : 5, this.typeColor(p.type));
-        for (const e of this.enemies) {
-          if (e.dead) continue; const main = e === p.target;
-          if (main || Math.hypot(e.x - p.tx, e.y - p.ty) <= p.radius + (e.scale > 1 ? 12 : 0)) { this.damage(e, p.dmg * (main ? 1 : 0.65), p, main); this.applyFx(e, p); }
-        }
-      } else if (p.target && !p.target.dead) {
-        this.damage(p.target, p.dmg, p, true); this.applyFx(p.target, p); this.puff(p.tx, p.ty, 3, this.typeColor(p.type));
-      }
-      this.emit('hit');
-    }
-    typeColor(t) { return (PTD.TYPES[t] || { c: '#fff' }).c; }
-    damage(e, raw, p, text) {
-      if (e.dead) return;
-      const def = e.def.def * (1 - (p.fx.ignoreDef || 0));
-      const mult = PTD.typeMul(p.type, e.def.types) * (e.curseT > 0 ? e.curseM : 1);
-      const dmg = Math.max(raw * 0.2, raw - def) * mult;
-      e.hp -= dmg; e.flash = 0.1; this.stats.damage += dmg;
-      if (text && this.dmgText && this.fx.length < 120) this.addFx({ k: 'txt', x: e.x + (Math.random() * 10 - 5), y: e.y - 12 * e.scale, life: 0.6, text: String(Math.max(1, Math.round(dmg))), color: mult > 1.2 ? '#ff8a3d' : mult < 0.9 ? '#a8aebc' : '#ffffff', big: !!p.crit || mult > 1.2 });
-      if (e.hp <= 0) this.kill(e);
-    }
-    applyFx(e, p) {
-      if (e.dead) return; const f = p.fx, boss = e.def.kind === 'boss';
-      if (f.burn) { e.burnT = f.burn.dur; e.burnDps = Math.max(e.burnDps, p.baseAtk * f.burn.dps); }
-      if (f.poison) { e.poisonT = f.poison.dur; e.stacks = Math.min(f.poison.max, e.stacks + 1); e.poisonDps = Math.max(e.poisonDps, p.baseAtk * f.poison.dps); }
-      if (f.slow) { const fac = boss ? 1 - (1 - f.slow.f) * 0.5 : f.slow.f; if (e.slowT <= 0 || fac <= e.slowF) e.slowF = fac; e.slowT = Math.max(e.slowT, f.slow.dur); }
-      if (f.stun && Math.random() < f.stun.ch) { e.stunT = Math.max(e.stunT, boss ? f.stun.dur * 0.4 : f.stun.dur); e.stunKind = f.stun.kind || 'shock'; }
-      if (f.curse) { const was = e.curseT > 0; e.curseM = Math.max(was ? e.curseM : 1, f.curse.mul); e.curseT = f.curse.dur; }
-    }
-    updateFx(dt) {
-      const a = this.fx; let j = 0;
-      for (let i = 0; i < a.length; i++) {
-        const f = a[i]; f.t += dt; if (f.t >= f.life) continue;
-        if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; }
-        else if (f.k === 'txt') f.y -= 22 * dt;
-        a[j++] = f;
-      }
-      a.length = j;
-    }
-
-    /** 패배 후 보석으로 이어하기: 필드의 적 제거 + 생명력 절반 회복 */
-    revive() {
-      if (this.state !== 'lost' || this.revived) return false;
-      this.revived = true; this.lives = Math.ceil(this.maxLives / 2);
-      for (const e of this.enemies) { if (!e.dead) { e.dead = true; this.waveDone(e.w); this.puff(e.x, e.y, 4, '#ffffff'); } }
-      this.enemies.length = 0; this.projs.length = 0; this.state = 'play'; this.nextAt = Math.max(this.nextAt, this.time + 4);
-      return true;
-    }
-    get enemiesLeft() { return this.enemies.length + this.queue.length; }
+    ev.length = 0;
   }
-  PTD.Battle = Battle;
-})(typeof window !== 'undefined' ? window : globalThis);
+  function stars(n) { let s = ''; for (let i = 1; i <= 3; i++) s += '<i class="ico star big' + (i <= n ? '' : ' off') + '"></i>'; return s; }
+  /** 첫 클리어면 클리어 스토리(+리그면 에필로그) 후 결과창 */
+  function winStory() {
+    const id = B.stageId, k = 's' + id + 'post';
+    if (B.b.stage.raid) { showResult(); return; }
+    PTD.Story.auto(k, function () { if (PTD.STAGES[id - 1].league) PTD.Story.auto(PTD.REGIONS[PTD.STAGES[id - 1].region].epilogue, showResult); else showResult(); });
+  }
+  function showResult() {
+    const b = B.b; if (!b || B.finalized) return; B.finalized = true; UI.closeAll();
+    const st = b.stage;
+    if (st.raid) { showRaidResult(st, b); return; }
+    const r = Game.finishBattle(st, b), next = PTD.STAGES[B.stageId];
+    const rew = [ico('coin') + ' 코인 +' + fmt(r.coins)]; if (r.tickets) rew.push(ico('ticket') + ' 뽑기권 +' + r.tickets); if (r.gems) rew.push(ico('gem') + ' 보석 +' + r.gems);
+    UI.modal('<h2 class="res-title ' + (r.won ? 'win' : 'lose') + '">' + (r.won ? 'STAGE CLEAR!' : '패배...') + '</h2>' + (r.won ? '<div class="stars c">' + stars(r.stars) + '</div>' : '<p class="mut">WAVE ' + b.wave + '/' + b.totalWaves + '에서 쓰러졌다</p>') +
+      (r.badge ? '<div class="badgeget">' + spr('badge' + r.badge.n, 64) + '<b>' + esc(r.badge.name) + ' 획득!</b></div>' : '') + '<div class="rewbox">' + rew.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div><p class="mut">처치 ' + b.stats.kills + '마리 · 보스 처치 ' + b.stats.bossKills + (r.won ? ' · 남은 생명력 ' + b.lives + '/' + b.maxLives : '') + (r.first ? '<br><b>첫 클리어 보너스 포함!</b>' : '') + '</p>' +
+      '<div class="btncol">' + (r.won && next ? '<button class="btn red" data-act="bnext">다음 스테이지</button>' : '') + '<button class="btn" data-act="bretry">다시 도전</button><button class="btn" data-act="bexit">스테이지 선택</button></div>', 'small center');
+  }
+  function showRaidResult(st, b) {
+    const r = Game.finishRaid(st, b), T = PTD.TYPES[st.type];
+    const rew = [ico('coin') + ' 코인 +' + fmt(r.coins)]; if (r.mat) rew.unshift('<i class="mat" style="background:' + T.c + '"></i> ' + T.n + ' 결정 +' + r.mat);
+    UI.modal('<h2 class="res-title ' + (r.won ? 'win' : 'lose') + '">' + (r.won ? 'RAID CLEAR!' : '레이드 실패...') + '</h2>' + (r.won ? '' : '<p class="mut">WAVE ' + b.wave + '/' + b.totalWaves + '에서 쓰러졌다 (진행도의 절반만큼 지급)</p>') +
+      '<div class="rewbox">' + rew.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div><p class="mut">보유 ' + T.n + ' 결정 ' + Game.matCount(st.type) + '개 · 오늘 남은 무료 입장 ' + Game.raidLeft() + '회</p>' +
+      '<div class="btncol"><button class="btn red" data-act="bretry">다시 도전</button><button class="btn" data-act="bexit">레이드 선택</button></div>', 'small center');
+  }
+  function showDefeat() {
+    const b = B.b; if (!b || B.finalized) return; UI.closeAll(); const can = !b.revived && Save.data.gems >= Game.REVIVE_COST;
+    UI.modal('<h2 class="res-title lose">GAME OVER</h2><p class="mut">WAVE ' + b.wave + '/' + b.totalWaves + '에서 생명력이 모두 사라졌다...</p><div class="btncol">' +
+      (b.revived ? '' : '<button class="btn gold ' + (can ? '' : 'dim') + '" data-act="brevive">이어하기 ' + ico('gem') + Game.REVIVE_COST + '<br><small>필드의 적 제거 + 생명력 절반 회복 (1회)</small></button>') +
+      '<button class="btn red" data-act="bresult">결과 확인</button></div>', 'small center');
+  }
+  function togglePause() {
+    const b = B.b; if (!b || B.ended) return;
+    if (B.paused) { B.paused = false; UI.closeModal(); B.last = performance.now(); return; }
+    B.paused = true;
+    UI.modal('<h2>일시정지</h2><div class="btncol"><button class="btn red" data-act="bresume">계속하기</button><button class="btn" data-act="brestart">다시 시작</button><button class="btn" data-act="bquit">포기하고 나가기</button></div>', 'small center');
+  }
+
+  H.bup = function () { const t = B.view.selTower, b = B.b; if (!t || !b) return; const r = b.upgrade(t); if (!r.ok) UI.toast(r.reason, true); };
+  H.bsell = function () { const t = B.view.selTower, b = B.b; if (!t || !b) return; const r = b.sell(t); if (r.ok) { B.view.selTower = null; UI.toast('판매 +' + r.value + ' 코인'); } };
+  H.bmode = function () { const t = B.view.selTower; if (t) B.b.cycleMode(t); };
+  H.bclose = function () { B.view.selTower = null; };
+  H.bcancel = function () { B.view.selSlot = null; B.view.target = null; };
+  H.bplace = function () {
+    const b = B.b, v = B.view; if (!b || v.selSlot == null || !v.target) { UI.toast('먼저 설치할 칸을 눌러 주세요.', true); return; }
+    const r = b.place(v.selSlot, v.target.c, v.target.r);
+    if (r.ok) { v.selSlot = null; v.target = null; v.selTower = r.tower; } else UI.toast(r.reason, true);
+  };
+  H.bresume = function () { if (B.paused) togglePause(); };
+  H.brestart = function () { UI.confirm('현재 전투를 처음부터 다시 시작할까요?', function () { UI.startBattle(B.stageId); }, { yes: '다시 시작' }); };
+  H.bquit = function () {
+    UI.confirm('전투를 포기하고 나갈까요? 지금까지 번 코인의 일부만 받습니다.', function () {
+      const b = B.b; if (b && !B.finalized) { B.finalized = true; const r = b.stage.raid ? Game.finishRaid(b.stage, b) : Game.finishBattle(b.stage, b); if (r.coins) UI.toast('코인 +' + fmt(r.coins)); }
+      B.paused = false; UI.leaveBattle(b.stage.raid ? 'raid' : 'stages');
+    }, { yes: '나가기' });
+  };
+  H.brevive = function () {
+    const b = B.b; if (!b) return; if (Save.data.gems < Game.REVIVE_COST) { UI.toast('보석이 부족합니다.', true); return; }
+    if (!b.revive()) return; Save.data.gems -= Game.REVIVE_COST; Save.commit(true); B.ended = false; UI.closeAll(); banner('이어하기!', 'win'); B.last = performance.now();
+  };
+  H.bresult = function () { showResult(); };
+  H.bretry = function () { UI.closeAll(); if (B.stageId >= PTD.RAID_ID_BASE) UI.startRaid(B.stageId); else UI.startBattle(B.stageId); };
+  H.bnext = function () { UI.closeAll(); UI.startBattle(B.stageId + 1); };
+  H.bexit = function () { UI.leaveBattle(B.stageId >= PTD.RAID_ID_BASE ? 'raid' : 'stages'); };
+  H.bwave = function () {
+    const b = B.b; if (!b || b.state === 'won' || b.state === 'lost' || B.paused) return;
+    if (b.state === 'prep') { b.startWave(); } else if (!b.callNext()) UI.toast('이미 마지막 웨이브입니다.', true);
+  };
+  H.bspeed = function () { B.speed = B.speed % 3 + 1; $('#btnSpeed').textContent = 'x' + B.speed; Save.data.settings.speed = B.speed; Save.commit(); };
+  H.bpause = function () { togglePause(); };
+
+  /* ---------- 프레임 루프 (main.js가 매 프레임 호출) ---------- */
+  let titleW = 0, titleH = 0;
+  UI.frame = function (now) {
+    if (UI.cur === 'title') {
+      const tc = $('#titleCanvas'); if (!tc) return; const w = Math.max(160, Math.ceil(g.innerWidth / 3)), h = Math.max(120, Math.ceil(g.innerHeight / 3));
+      if (w !== titleW || h !== titleH) { titleW = tc.width = w; titleH = tc.height = h; }
+      PTD.Renderer.drawTitle(tc.getContext('2d'), w, h, now / 1000); return;
+    }
+    if (UI.cur !== 'battle' || !B.b) return;
+    const b = B.b, dt = Math.min(0.05, (now - B.last) / 1000); B.last = now;
+    if (!B.paused) for (let i = 0; i < B.speed; i++) b.update(dt);
+    drain(); PTD.Renderer.draw(B.ctx, b, B.view, now / 1000); updateHud(); buildSlots(false); buildPanel(false);
+  };
+})(window);
