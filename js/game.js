@@ -77,16 +77,20 @@
     /* ---------- 뽑기 ---------- */
     /** 등급: 0 하 / 1 중 / 2 상 (최종진화·강한 포켓몬은 상) */
     GRADES: [{ id: 0, name: '하급', rate: 62, color: '#8a8f98' }, { id: 1, name: '중급', rate: 30, color: '#3c8de0' }, { id: 2, name: '상급', rate: 8, color: '#f0b429' }],
+    /** 성능 점수: 최대 레벨 기준 DPS × 사거리 보정 (스킬 효과 보너스 약간) */
+    power: function (id) {
+      const s = SP[id], st = Game.calcStats(id, Game.maxLevel(id), 0, 0);
+      return st.dps * (0.7 + 0.15 * st.range) * (1 + 0.05 * Object.keys(s.fx || {}).length);
+    },
     gradeOf: function (id) {
-      if (!Game._par) {
-        Game._par = {};
-        Object.keys(SP).forEach(function (k) { [].concat(SP[k].evolveTo || []).forEach(function (t) { Game._par[t] = k; }); });
+      if (!Game._gr) {
+        const ids = PTD.GACHA_POOL.reduce(function (a, l) { return a.concat(l); }, []);
+        ids.sort(function (a, b) { return Game.power(b) - Game.power(a); });
+        Game._gr = {}; const n = ids.length;
+        ids.forEach(function (i, k) { Game._gr[i] = k < n * 0.2 ? 2 : k < n * 0.5 ? 1 : 0; });
+        ids.forEach(function (i) { if (SP[i].rarity >= 3) Game._gr[i] = 2; }); // 전설은 항상 상급
       }
-      const s = SP[id], hasPar = !!Game._par[id], hasNext = [].concat(s.evolveTo || []).length > 0;
-      if (s.rarity >= 2) return 2;
-      if (hasPar && !hasNext) return 2;
-      if (hasPar || s.rarity === 1) return 1;
-      return 0;
+      return Game._gr[id];
     },
     gradePool: function (gr) {
       Game._gp = Game._gp || {};
