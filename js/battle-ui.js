@@ -132,8 +132,9 @@
         case 'place': Sound.play('place'); break; case 'upgrade': Sound.play('upgrade'); break; case 'sell': Sound.play('sell'); break; case 'coin': Sound.play('coin'); break; case 'special': Sound.play('special'); break;
         case 'leak': Sound.play('leak'); { const w = $('#stageWrap'); w.classList.add('hurt'); setTimeout(function () { w.classList.remove('hurt'); }, 220); } break;
         case 'wave': Sound.play('wave'); banner(e.boss ? 'FINAL WAVE ' + e.w : 'WAVE ' + e.w, e.boss ? 'boss' : ''); break;
-        case 'boss': Sound.play('boss'); banner(PTD.STAGES[B.stageId - 1].league ? '뮤츠가 모습을 드러냈다!' : '관장 ' + PTD.STAGES[B.stageId - 1].leader + '의 ' + e.name + ' 등장!', 'boss'); break;
+        case 'boss': Sound.play('boss'); banner(PTD.STAGES[B.stageId - 1].league ? '최후의 상대 ' + e.name + ' 등장!' : '관장 ' + PTD.STAGES[B.stageId - 1].leader + '의 ' + e.name + ' 등장!', 'boss'); break;
         case 'lives': UI.toast('든든한 몸! 생명력 +' + e.n); break;
+        case 'waveClear': UI.toast('웨이브 통과! +' + e.bonus + ' 코인'); break;
         case 'bonus': UI.toast('빠른 호출 보너스 +' + e.n + ' 코인'); break;
         case 'seen': { const d = Save.data.dex; if (!d[e.id]) { d[e.id] = 'seen'; Save.commit(); const n = (PTD.dexList().filter(function (x) { return x.id === e.id; })[0] || {}).name; if (n) UI.toast('도감 등록: ' + n); } } break;
         case 'win': if (!B.ended) { B.ended = true; Sound.play('win'); banner('STAGE CLEAR!', 'win'); setTimeout(winStory, 1500); } break;
@@ -146,7 +147,7 @@
   /** 첫 클리어면 클리어 스토리(+리그면 에필로그) 후 결과창 */
   function winStory() {
     const id = B.stageId, k = 's' + id + 'post';
-    PTD.Story.auto(k, function () { if (PTD.STAGES[id - 1].league) PTD.Story.auto('epilogue', showResult); else showResult(); });
+    PTD.Story.auto(k, function () { if (PTD.STAGES[id - 1].league) PTD.Story.auto(PTD.REGIONS[PTD.STAGES[id - 1].region].epilogue, showResult); else showResult(); });
   }
   function showResult() {
     const b = B.b; if (!b || B.finalized) return; B.finalized = true; UI.closeAll();
