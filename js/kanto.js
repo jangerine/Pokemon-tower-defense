@@ -17,7 +17,9 @@
     f3: { lvBase: 32, atk: 34, cost: 135, up: 900, t: 2, rar: 2 },
     b2: { lvBase: 1,  atk: 9,  cost: 80,  up: 100, evoLv: 24, evoCost: 1800, t: 0, rar: 0 },
     f2: { lvBase: 24, atk: 26, cost: 130, up: 600, t: 2, rar: 2 },
-    s:  { lvBase: 1,  t: 0 }
+    s:  { lvBase: 1,  t: 0 },
+    ba: { lvBase: 1,  atk: 5,  cost: 55,  up: 70,  evoLv: 14, evoCost: 600, t: 0, rar: 0 },
+    g2: { lvBase: 30, atk: 32, cost: 135, up: 850, t: 2, rar: 2 }
   };
   const S_ATK = [10, 16, 30, 40], S_COST = [70, 100, 160, 250], S_UP = [100, 250, 450, 900];
 
@@ -45,6 +47,8 @@
     },
     ghost: function (t) { const o = { am: 1, spd: .95, range: 2.4 + .1 * t, proj: 'shadow', fx: { ignoreDef: 1 }, role: '방어 무시', tr: ['방어력 무시'] };
       if (t >= 1) { o.fx.curse = { dur: 2.5, mul: +(1.1 + .05 * t).toFixed(2) }; o.tr.push('저주 (받는 피해 증가)'); } return o; },
+    dark: function (t) { return { am: 1, spd: 1.25, range: 2.4 + .1 * t, proj: 'shadow', fx: { crit: { ch: .2 + .03 * t, mul: 2.2 } }, role: '급소 노리기', tr: ['치명타 ' + (20 + 3 * t) + '% (2.2배)', '빠른 공격'] }; },
+    steel: function (t) { return { am: 1.35, spd: .75, range: 2.1 + .1 * t, atkType: 'splash', radius: 30 + 4 * t, proj: 'rock', fx: t >= 2 ? { stun: { ch: .1, dur: .7 } } : {}, role: '단단한 일격', tr: ['느리지만 묵직한 한 방', '소범위 공격'].concat(t >= 2 ? ['기절 10%'] : []) }; },
     dragon: function (t) { return { am: 1.1, spd: .85, range: 2.7 + .1 * t, atkType: 'splash', radius: 40 + 6 * t, proj: 'dragon', fx: {}, role: '묵직한 범위 공격', tr: ['강한 범위 피해'] }; }
   };
   const DESC = {
@@ -52,7 +56,7 @@
     grass: '독 포자를 뿌려 적을 서서히 약하게 만든다.', electric: '찌릿한 전기로 적을 마비시킨다.', ice: '차가운 기운으로 적을 얼려 버린다.',
     poison: '독으로 적의 체력을 갉아먹는다.', ground: '땅을 울리는 묵직한 일격을 날린다.', rock: '단단한 몸으로 묵직한 공격을 퍼붓는다.',
     fighting: '단련된 주먹과 발로 빠르게 연타한다.', flying: '하늘 높이서 멀리 있는 적을 노린다.', bug: '끈적한 실과 가루로 적을 방해한다.',
-    psychic: '염동력으로 적의 방어를 꿰뚫는다.', ghost: '어떤 방어도 통과하는 그림자 공격을 한다.', dragon: '용의 힘으로 한 번에 적진을 쓸어 버린다.'
+    psychic: '염동력으로 적의 방어를 꿰뚫는다.', ghost: '어떤 방어도 통과하는 그림자 공격을 한다.', dragon: '용의 힘으로 한 번에 적진을 쓸어 버린다.', dark: '어둠에 숨어 약점을 정확히 노린다.', steel: '강철 몸으로 묵직하게 적을 두들긴다.'
   };
   function jo(n, a, b) { const c = n.charCodeAt(n.length - 1); if (c < 0xac00 || c > 0xd7a3) return b; return (c - 0xac00) % 28 ? a : b; }
 
@@ -121,7 +125,7 @@
   ];
 
   const specs = PTD.SPRITE_SPECS = {};
-  TABLE.forEach(function (line) {
+  function register(table) { table.forEach(function (line) {
     const p = line.split('|'), no = +p[0], id = p[1], name = p[2], type = p[3], form = p[4], evo = p[5], F = FORMS[form];
     let rar = p[6] !== '' && p[6] != null ? +p[6] : F.rar;
     if (form === 's' && rar == null) rar = 1;
@@ -138,11 +142,14 @@
     };
     if (R.radius) o.radius = R.radius; if (R.chain) o.chain = R.chain; if (R.multi) o.multi = R.multi;
     if (form === 's' && rar === 3) { o.base.atk = S_ATK[3]; o.traits.push('전설의 포켓몬'); }
-    if (evo) { o.evolveTo = evo; o.evolveLv = F.evoLv; o.evolveCost = F.evoCost; }
+    if (evo) { o.evolveTo = evo.indexOf(',') >= 0 ? evo.split(',') : evo; o.evolveLv = F.evoLv; o.evolveCost = F.evoCost; }
     o.line = id; // 아래에서 진화 사슬로 다시 계산
     PTD.addSpecies(o);
     if (p[7] && p[7] !== 'hand') specs[id] = { a: p[7], c: p[8], l: p[9] || undefined, f: p[10] || '', x: p[11] || undefined, k: [.9, 1, 1.1][t] * (rar === 3 ? 1.1 : 1) };
-  });
+  }); }
+  register(TABLE);
+  PTD.registerTable = register;
+  PTD.SPECIES_FORMS = FORMS;
 
   /* ---------- 기존(직접 작성) 포켓몬 진화 라인 보정 ---------- */
   function patch(id, o) { Object.assign(SP[id], o); }
@@ -157,19 +164,25 @@
   patch('magikarp', { base: { atk: 3, spd: 1.0, range: 2.2 }, role: '대기만성 (진화 전용)', traits: ['물 속성', '약하지만 Lv.24에 갸라도스로 대변신'] });
   patch('magikarp', { desc: '튀어 오르기밖에 못 하는 약한 포켓몬. 하지만 끈기 있게 키우면 …!' });
   patch('moltres', { base: { atk: 40, spd: 1.1, range: 3.2 }, radius: 46, fx: { burn: { dur: 3.5, dps: .42 } }, role: '광범위 화염 + 화상', desc: '불꽃의 날개로 하늘을 가르는 전설의 새. 날갯짓마다 불길이 번진다.' });
+  // 나옹 계열: 공격은 전혀 하지 않고 웨이브가 시작될 때마다 돈을 주는 "재물" 캐릭터
+  [['meowth', 20], ['persian', 45]].forEach(function (r) {
+    patch(r[0], { fx: { waveGold: { amt: r[1] }, noAttack: true },
+      role: '재물 (웨이브 수입 전용)', traits: ['노말 속성', '웨이브 시작마다 ' + r[1] + '코인 (★·진화로 증가)', '공격하지 않음'],
+      desc: r[0] === 'meowth' ? '이마의 동전으로 행운을 부르는 고양이. 싸우진 않지만 웨이브가 시작될 때마다 코인을 물어다 준다.' : '우아한 걸음걸이의 귀족 고양이. 싸우진 않지만 웨이브마다 많은 코인을 가져온다.' });
+  });
   patch('mew', { base: { atk: 38, spd: 1.1, range: 3.4 }, fx: { ignoreDef: .6, stun: { ch: .1, dur: .6 } }, desc: '모든 포켓몬의 유전자를 지녔다는 환상의 포켓몬. 장난스레 적을 가지고 논다.', traits: ['에스퍼 속성', '3체 동시 공격', '방어력 60% 무시', '마비 10%', '전설의 포켓몬'] });
 
   /* ---------- 진화 사슬 → 계열(line: 맨 앞 단계의 id) ---------- */
-  (function () {
+  PTD.finalizeSpecies = function () {
     const parentOf = {};
     Object.keys(SP).forEach(function (id) { const e = SP[id].evolveTo; (Array.isArray(e) ? e : e ? [e] : []).forEach(function (t) { if (SP[t]) parentOf[t] = id; }); });
     Object.keys(SP).forEach(function (id) { let r = id, n = 0; while (parentOf[r] && n++ < 6) r = parentOf[r]; SP[id].line = r; });
-  })();
-
-  /* ---------- 뽑기 풀 재구성 (관동 151종 전부) ---------- */
-  PTD.GACHA_POOL = [[], [], [], []];
-  Object.keys(SP).forEach(function (id) { SP[id].gacha = true; PTD.GACHA_POOL[SP[id].rarity].push(id); });
-  PTD.GACHA_POOL.forEach(function (a) { a.sort(function (x, y) { return SP[x].no - SP[y].no; }); });
+    PTD.GACHA_POOL = [[], [], [], []];
+    Object.keys(SP).forEach(function (id) { SP[id].gacha = true; PTD.GACHA_POOL[SP[id].rarity].push(id); });
+    PTD.GACHA_POOL.forEach(function (a) { a.sort(function (x, y) { return SP[x].no - SP[y].no; }); });
+    PTD.KANTO_COUNT = Object.keys(SP).length;
+  };
+  PTD.finalizeSpecies();
 
   /* ---------- 인물 초상화 (스토리 대화창) ---------- */
   specs.h_player = { a: 'human', style: 'cap', hair: '#3a2a20', cloth: '#4890e0', acc: '#e04838' };
@@ -185,5 +198,5 @@
   specs.h_l8 = { a: 'human', style: 'short', hair: '#4a3020', cloth: '#585868' };
   specs.h_sys = { a: 'human', style: 'short', hair: '#707080', cloth: '#303040', skin: '#c8c8d8' };
 
-  PTD.KANTO_COUNT = Object.keys(SP).length;
+  PTD.REGIONS.kanto.events = PTD.BADGE_EVENTS;
 })(typeof window !== 'undefined' ? window : globalThis);
