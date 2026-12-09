@@ -51,7 +51,7 @@
   });
   PTD.raidById = function (id) { return PTD.RAIDS.filter(function (r) { return r.id === id; })[0] || null; };
   /** 스테이지/레이드 공통 조회 */
-  PTD.stageById = function (id) { return id >= PTD.RAID_ID_BASE ? PTD.raidById(id) : PTD.STAGES[id - 1]; };
+  PTD.stageById = function (id) { return id >= PTD.RAID_ID_BASE ? PTD.raidById(id) : (id >= 200 && PTD.routeById ? PTD.routeById(id) : PTD.STAGES[id - 1]); };
 
   /** 진화 필요 재료: 코인 + 중복 조각 + 목표 포켓몬 속성의 결정 */
   PTD.evoReq = function (id, to) {
