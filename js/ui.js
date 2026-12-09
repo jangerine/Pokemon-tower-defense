@@ -99,7 +99,7 @@
           '<canvas class="prev" data-stage="' + s.id + '"></canvas><div class="s-info"><div class="s-no">ROUTE → ' + esc(s.gym) + '</div><h3>' + esc(s.name) + '</h3><p>도로를 막은 야생 포켓몬 <b>' + esc(s.ace) + '</b> · 웨이브 ' + s.waves + '</p>' +
           '<div class="s-row">' + spr(boss.sprite, 36) + '<span class="mut">' + (st.cleared ? '도착 완료' : '마을로 가는 길') + '</span></div><div class="stars">' + stars + '</div>' +
           '<div class="s-rew">' + ico('coin') + fmt(st.cleared ? s.repeat.coins : s.reward.coins) + ' ' + ico('ticket') + (st.cleared ? s.repeat.tickets : s.reward.tickets) + (st.cleared ? '' : ' ' + ico('gem') + s.reward.gems) + '</div></div>' +
-          (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + esc(PTD.prevOf(s.id).name) + ' 클리어 필요</span></div>') + '</div>';
+          (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + esc(PTD.routePrev(s.id) ? PTD.routePrev(s.id).name : '관동 리그') + ' 클리어 필요</span></div>') + '</div>';
       }
       return '<div class="win card stage ' + (un ? '' : 'locked') + '" data-act="' + (un ? 'stage' : 'locked') + '" data-id="' + s.id + '">' +
         '<canvas class="prev" data-stage="' + s.id + '"></canvas>' +
@@ -405,7 +405,7 @@
       const el = e.target.closest ? e.target.closest('[data-act]') : null; if (!el || el.disabled) return;
       const fn = UI.handlers[el.dataset.act]; if (!fn) return;
       Sound.unlock(); if (el.dataset.act !== 'pull') Sound.play('click');
-      try { fn(el, e); } catch (err) { if (g.console) console.error(err); UI.toast('오류가 발생했습니다. 다시 시도해 주세요.', true); }
+      try { fn(el, e); } catch (err) { if (g.console) console.error(err); UI.toast('오류가 발생했습니다: ' + (err && err.message ? String(err.message).slice(0, 60) : '') + ' (새로고침 후 다시 시도)', true); }
     });
     doc.addEventListener('input', function (e) {
       const el = e.target; if (el && el.dataset && el.dataset.act === 'svol') { const s = D().settings; s.vol = Number(el.value) / 100; Sound.config(s); Save.commit(); }
