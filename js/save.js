@@ -18,7 +18,7 @@
       },
       team: ['charmander', 'squirtle', 'bulbasaur'],
       dex: { charmander: 'own', squirtle: 'own', bulbasaur: 'own' },
-      stages: {}, badges: {}, badgeClaimed: {}, story: { seen: {} }, pity: 0, pulls: 0, dexClaimed: {}, daily: '',
+      stages: {}, badges: {}, badgeClaimed: {}, story: { seen: {} }, mats: {}, raid: { day: '', used: 0 }, pity: 0, pulls: 0, dexClaimed: {}, daily: '',
       settings: { sound: true, music: true, vol: 0.6, quality: 1, dmgText: true, speed: 1 },
       stats: { battles: 0, wins: 0, kills: 0 }
     };
@@ -58,6 +58,9 @@
     if (raw.badgeClaimed && typeof raw.badgeClaimed === 'object') Object.keys(raw.badgeClaimed).forEach(function (k) { if (raw.badgeClaimed[k]) out.badgeClaimed[k] = true; });
     out.story = { seen: {} };
     if (raw.story && raw.story.seen && typeof raw.story.seen === 'object') Object.keys(raw.story.seen).forEach(function (k) { if (raw.story.seen[k]) out.story.seen[String(k).slice(0, 24)] = true; });
+    out.mats = {};
+    if (raw.mats && typeof raw.mats === 'object') Object.keys(raw.mats).forEach(function (k) { if (PTD.TYPES[k]) out.mats[k] = Math.max(0, Math.min(99999, Math.floor(num(raw.mats[k], 0)))); });
+    const rd = raw.raid || {}; out.raid = { day: typeof rd.day === 'string' ? rd.day.slice(0, 12) : '', used: Math.max(0, Math.min(99, Math.floor(num(rd.used, 0)))) };
     out.pity = Math.floor(num(raw.pity, 0)); out.pulls = Math.floor(num(raw.pulls, 0));
     out.dexClaimed = (raw.dexClaimed && typeof raw.dexClaimed === 'object') ? raw.dexClaimed : {};
     out.daily = typeof raw.daily === 'string' ? raw.daily : '';
