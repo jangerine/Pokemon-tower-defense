@@ -177,11 +177,27 @@
     badgeCount: function (region) { region = region || 'kanto'; return Object.keys(S().badges).filter(function (k) { const s = PTD.STAGES[Number(k) - 1]; return s && !s.league && s.region === region; }).length; },
     isCleared: function (stageId) { return !!(S().stages[stageId] && S().stages[stageId].cleared); },
     hasBadge: function (stageId) { return !!S().badges[stageId]; },
-    isUnlocked: function (stageId) {
-      const st = PTD.stageById(stageId), idx = PTD.stageIndex(stageId); if (!st || idx < 0) return false;
+    /** 그 체육관 마을로 가는 도로를 지났는지 (이미 체육관을 깼으면 지난 것으로 봄) */
+    routeDone: function (gymId) {
       const done = function (id) { return !!(S().stages[id] && S().stages[id].cleared); };
-      let ok = idx === 0 || done(stageId) || done(PTD.STAGE_ORDER[idx - 1].id);
-      for (let i = idx + 1; !ok && i < PTD.STAGE_ORDER.length; i++) if (done(PTD.STAGE_ORDER[i].id)) ok = true; // 이전 세이브 호환
+      if (done(PTD.ROUTE_BASE + gymId)) return true;
+      for (let k = gymId; k <= PTD.STAGES.length; k++) if (done(k)) return true;
+      return false;
+    },
+    isUnlocked: function (stageId) {
+      const st = PTD.stageById(stageId); if (!st) return false;
+      const done = function (id) { return !!(S().stages[id] && S().stages[id].cleared); };
+      if (st.route) { // 스토리: 도로는 앞 도로를 깨면 열림 (조토 첫 도로는 관동 리그 클리어 필요)
+        const i = PTD.ROUTES.indexOf(st); if (i === 0 || done(st.id)) return true;
+        if (Game.routeDone(st.gymId)) return true; // 이전 세이브 호환 (체육관을 이미 깼다면 열림)
+        if (i === 9 && !done(9)) return false;
+        for (let j = i - 1; j < PTD.ROUTES.length; j += (j === i - 1 ? 1 : 1)) if (done(PTD.ROUTES[j].id)) return true;
+        return false;
+      }
+      // 관장전: 앞 관장 + 그 마을 도로(스토리) 클리어
+      let ok = stageId <= 1 || done(stageId) || done(stageId - 1);
+      for (let k = stageId + 1; !ok && k <= PTD.STAGES.length; k++) if (done(k)) ok = true; // 이전 세이브 호환
+      if (!Game.routeDone(stageId)) return false;
       if (st.requireBadges) return ok && Game.badgeCount(st.region) >= st.requireBadges;
       return ok;
     },
