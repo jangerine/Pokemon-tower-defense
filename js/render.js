@@ -15,6 +15,7 @@
     volcano: { base: '#5c4a44', alt: '#4e3e3a', dot: '#40322e', hi: '#7a645c', path: '#b09078', edge: '#806048', pdot: '#a08068' },
     rock:    { base: '#8a7e72', alt: '#7c7066', dot: '#6a5e54', hi: '#a0948a', path: '#d0c0a0', edge: '#988466', pdot: '#c0b090' },
     city:    { base: '#9aa0a8', alt: '#8a9098', dot: '#7a8088', hi: '#b4bcc4', path: '#5c606c', edge: '#383c48', pdot: '#6c707c' },
+    snow: { base: '#dcecf4', alt: '#d0e4ee', dot: '#c0d8e6', hi: '#f4fbff', path: '#a8b8d8', edge: '#7890b8', pdot: '#98a8c8' },
     league: { base: '#4a3a6c', alt: '#3e3060', dot: '#30244e', hi: '#6a5a8c', path: '#e8d890', edge: '#c0a848', pdot: '#d8c870' },
     psychic: { base: '#7a5aa0', alt: '#6c4e92', dot: '#5c4082', hi: '#9a7ac0', path: '#dcc0ec', edge: '#a888c0', pdot: '#ccaadc' },
     earth:   { base: '#8a6a44', alt: '#7a5c3a', dot: '#6a4e30', hi: '#a08058', path: '#d0b080', edge: '#907048', pdot: '#bea070' }
@@ -229,10 +230,11 @@
       for (const p of b.projs) drawProj(ctx, p);
       for (const f of b.fx) drawFx(ctx, f);
       // 배치 미리보기
-      if (placing && view.hover) {
-        const h = view.hover, ok = b.canPlaceAt(h.c, h.r), s = b.team[view.selSlot], sp = PTD.SPECIES[s.sid];
+      if (placing && (view.target || view.hover)) {
+        const h = view.target || view.hover, ok = b.canPlaceAt(h.c, h.r), s = b.team[view.selSlot], sp = PTD.SPECIES[s.sid];
         const st = PTD.Game.calcStats(s.sid, s.lv, s.star, 0), x = (h.c + 0.5) * T, y = (h.r + 0.5) * T;
         Renderer.rangeCircle(ctx, x, y, st.range * T, ok);
+        if (sp.atkType === 'splash' && sp.radius) { ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#ff9a3d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + st.range * T * 0.6, y, sp.radius * 0.5, 0, 6.3); ctx.stroke(); ctx.restore(); }
         ctx.globalAlpha = ok ? 0.7 : 0.35; ctx.drawImage(PTD.Sprites.get(s.sid), x - 20, y - 24, 40, 40); ctx.globalAlpha = 1;
         ctx.strokeStyle = ok ? '#a8ffa8' : '#ff7070'; ctx.lineWidth = 2; ctx.strokeRect(h.c * T + 2, h.r * T + 2, T - 4, T - 4); void sp;
       }
