@@ -11,7 +11,7 @@
     let a = seed >>> 0;
     return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
-  const DECO_BLOCK = { grass: 'tree', cave: 'stal', rock: 'stal', beach: 'palm', haunted: 'grave', volcano: 'lava', city: 'pylon', psychic: 'crystal', league: 'crystal', earth: 'boulder' };
+  const DECO_BLOCK = { grass: 'tree', cave: 'stal', rock: 'stal', beach: 'palm', haunted: 'grave', volcano: 'lava', city: 'pylon', psychic: 'crystal', league: 'crystal', snow: 'stal', earth: 'boulder' };
 
   /** 스테이지 정의 -> 지도 데이터(경로 타일, 장애물, 장식) */
   PTD.buildMap = function (stage) {
@@ -84,6 +84,7 @@
       if (this.state === 'won' || this.state === 'lost' || this.wave >= this.totalWaves) return false;
       if (this.state === 'prep') this.state = 'play';
       const w = this.waves[this.wave]; this.wave++;
+      if (w.w > 1) { const pb = 10 + (w.w - 1) * 3; this.gain(pb); this.emit('waveClear', { w: w.w - 1, bonus: pb }); } // 웨이브 하나를 넘길 때마다 수입
       const info = this.waveInfo[w.w] = { left: 0 }; let last = this.time;
       for (const gr of w.groups) for (let i = 0; i < gr.n; i++) {
         const at = this.time + gr.delay + i * gr.gap; last = Math.max(last, at);
@@ -104,7 +105,7 @@
     waveDone(w) {
       const info = this.waveInfo[w]; if (!info) return;
       info.left--;
-      if (info.left === 0) { const b = 10 + w * 3; this.gain(b); this.stats.wavesCleared++; this.emit('waveClear', { w: w, bonus: b }); }
+      if (info.left === 0) { this.stats.wavesCleared++; if (w >= this.totalWaves) { const b = 10 + w * 3; this.gain(b); this.emit('waveClear', { w: w, bonus: b }); } }
     }
     spawnEnemy(q) {
       const def = EN[q.e]; if (!def) { this.waveDone(q.w); return; }
