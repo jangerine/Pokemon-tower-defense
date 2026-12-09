@@ -42,12 +42,12 @@
   /* ---------- 화면 전환 ---------- */
   function showScreen(name) { ['title', 'view', 'battle'].forEach(function (n) { const el = $('#' + n); if (el) el.classList.toggle('active', n === name); }); }
   UI.showScreen = showScreen;
-  const TITLES = { stages: '스테이지 선택', dex: '포켓몬 도감', gacha: '포켓몬 뽑기', manage: '포켓몬 관리', shop: '상점', settings: '설정' };
+  const TITLES = { stages: '스테이지 선택', dex: '포켓몬 도감', gacha: '포켓몬 뽑기', manage: '포켓몬 관리', shop: '상점', raid: '속성 레이드', settings: '설정' };
 
   UI.go = function (name, arg) {
     Sound.unlock(); UI.closeAll(); UI.cur = name; UI.curArg = arg;
     if (name === 'title') { showScreen('title'); UI.renderTitle(); Sound.music('menu'); return; }
-    const R = { stages: rStages, dex: rDex, gacha: rGacha, manage: rManage, shop: rShop, settings: rSettings }[name]; if (!R) return;
+    const R = { stages: rStages, dex: rDex, gacha: rGacha, manage: rManage, raid: rRaid, shop: rShop, settings: rSettings }[name]; if (!R) return;
     const view = $('#view'), prev = $('.body', view), sc = prev && UI.lastScreen === name ? prev.scrollTop : 0;
     view.innerHTML = '<header class="bar"><button class="btn sm" data-act="back">뒤로</button><h2>' + TITLES[name] + '</h2><div class="res">' + UI.resHtml() + '</div></header><div class="body ' + name + '">' + R(arg) + '</div>';
     UI.lastScreen = name; Sprites.paintAll(view);
@@ -58,7 +58,7 @@
   UI.refresh = function () { if (UI.cur !== 'title' && UI.cur !== 'battle') UI.go(UI.cur, UI.curArg); };
 
   UI.renderTitle = function () {
-    const d = D(); const items = [['stages', '게임 시작'], ['dex', '포켓몬 도감'], ['gacha', '포켓몬 뽑기'], ['manage', '포켓몬 관리'], ['shop', '상점'], ['settings', '설정']];
+    const d = D(); const items = [['stages', '게임 시작'], ['dex', '포켓몬 도감'], ['gacha', '포켓몬 뽑기'], ['manage', '포켓몬 관리'], ['raid', '속성 레이드'], ['shop', '상점'], ['settings', '설정']];
     $('#mainMenu').innerHTML = items.map(function (it) {
       let badge = ''; if (it[0] === 'shop' && Game.canClaimDaily()) badge = '<em class="badge">!</em>'; if (it[0] === 'gacha' && d.tickets > 0) badge = '<em class="badge">' + d.tickets + '</em>';
       return '<button class="menu-item" data-act="go" data-to="' + it[0] + '"><i class="cur"></i>' + it[1] + badge + '</button>';
@@ -151,8 +151,11 @@
     if (s.evolveTo) {
       const ready = e.lv >= s.evolveLv;
       evo = Game.evoTargets(id).map(function (t) {
-        return '<button class="btn gold ' + (ready && d.coins >= s.evolveCost ? '' : 'dim') + '" data-act="mevolve" data-id="' + id + '" data-to="' + t + '">진화 → ' + esc(SP[t].name) + (d.owned[t] ? ' (합체)' : '') + ' ' + (ready ? ico('coin') + fmt(s.evolveCost) : '(Lv.' + s.evolveLv + ')') + '</button>';
-      }).join('');
+        const q = PTD.evoReq(id, t), have = Game.matCount(q.matType), tn = PTD.TYPES[q.matType];
+        const ok = ready && d.coins >= q.coins && e.dupes >= q.shards && have >= q.mat;
+        return '<button class="btn gold ' + (ok ? '' : 'dim') + '" data-act="mevolve" data-id="' + id + '" data-to="' + t + '">진화 → ' + esc(SP[t].name) + (d.owned[t] ? ' (합체)' : '') + (ready ? '' : ' (Lv.' + s.evolveLv + ')') +
+          '<br><small>' + ico('coin') + fmt(q.coins) + ' · 조각 ' + e.dupes + '/' + q.shards + ' · <i class="mat" style="background:' + tn.c + '"></i>' + tn.n + ' 결정 ' + have + '/' + q.mat + '</small></button>';
+      }).join('') + '<button class="btn xs" data-act="go" data-to="raid">결정 모으러 가기 (레이드)</button>';
     }
     const inT = d.team.indexOf(id) >= 0;
     return '<div class="dhead">' + spr(id, 96) + '<div><h3>' + esc(s.name) + '</h3><div>' + tchip(s.type) + ' <span class="rtag" style="background:' + rar(id).color + '">' + rar(id).name + '</span></div><div class="stars">' + stars.join('') + '</div><div class="mut">No.' + s.no + '</div></div></div>' +
@@ -251,6 +254,31 @@
     UI.modal(h, 'small');
   }
 
+  /* ---------- 속성 레이드 ---------- */
+  function matChip(type, n) { const t = PTD.TYPES[type]; return '<span class="matchip' + (n ? '' : ' zero') + '"><i class="mat" style="background:' + t.c + '"></i>' + t.n + ' <b>' + n + '</b></span>'; }
+  function rRaid() {
+    const d = D(), left = Game.raidLeft();
+    const mats = PTD.MAT_TYPES.map(function (t) { return matChip(t, Game.matCount(t)); }).join('');
+    const rows = PTD.MAT_TYPES.map(function (type, ti) {
+      const rs = PTD.RAIDS.filter(function (r) { return r.type === type; }), t = PTD.TYPES[type], bid = PTD.ENEMIES[rs[0].boss].sprite;
+      const btns = rs.map(function (r) {
+        const T = PTD.RAID_TIERS[r.tier], un = Game.raidUnlocked(r);
+        return '<button class="btn sm ' + (un ? '' : 'dim') + '" data-act="' + (un ? 'raidgo' : 'raidlock') + '" data-id="' + r.id + '">' + T.name + '<br><small>' + (un ? '결정 +' + T.mat : '스테이지 ' + T.req + ' 클리어') + '</small></button>';
+      }).join('');
+      return '<div class="win raidrow">' + spr(bid, 48) + '<div class="rr-i"><b>' + tchip(type) + ' ' + esc(rs[0].ace) + '</b><span class="mut">보유 ' + t.n + ' 결정 ' + Game.matCount(type) + '</span></div><div class="rr-b">' + btns + '</div></div>';
+    }).join('');
+    return '<div class="win raidhead"><b>오늘 남은 무료 입장 ' + left + '/' + PTD.RAID_DAILY + '</b><span class="mut">입장권이 없으면 ' + ico('gem') + PTD.RAID_EXTRA_GEMS + '로 추가 입장</span>' +
+      '<p class="mut">레이드에서 얻은 <b>속성 결정</b>과 <b>중복 조각</b>, 코인으로 포켓몬을 진화시킵니다. 진화 목표 포켓몬의 속성 결정이 필요해요.</p></div>' +
+      '<div class="win matbox"><b>내 속성 결정</b><div class="matchips">' + mats + '</div></div><div class="raidlist">' + rows + '</div>';
+  }
+  UI.startRaid = function (id) {
+    const raid = PTD.raidById(id); if (!raid) return;
+    if (!Game.teamEntries().length) { UI.toast('편성된 포켓몬이 없습니다.', true); return; }
+    const r = Game.enterRaid(raid); if (!r.ok) { UI.toast(r.reason, true); return; }
+    if (r.paid) UI.toast('보석 ' + r.paid + '개로 추가 입장!');
+    UI.startBattle(id);
+  };
+
   /* ---------- 상점 ---------- */
   function rShop() {
     const d = D(), can = Game.canClaimDaily();
@@ -287,6 +315,11 @@
     PTD.Story.auto(pk, function () { PTD.Story.auto('s' + id + 'pre', function () { teamModal(id); }); });
   };
   H.pool = poolModal;
+  H.raidlock = function () { UI.toast('이전 스테이지를 더 클리어해야 열립니다.', true); };
+  H.raidgo = function (el) {
+    const raid = PTD.raidById(Number(el.dataset.id)), left = Game.raidLeft();
+    UI.confirm(raid.name + '에 도전할까요? ' + (left > 0 ? '(오늘 무료 입장 ' + left + '회 남음)' : '(무료 입장 소진 - 보석 ' + PTD.RAID_EXTRA_GEMS + ' 사용)'), function () { UI.startRaid(raid.id); }, { yes: '입장' });
+  };
   H.rtab = function (el) { UI.region = el.dataset.r; UI.refresh(); };
   H.replay = function (el) { const keep = el.dataset.keep; if (keep) UI.closeModal(); PTD.Story.play(el.dataset.k, function () { if (keep) teamModal(UI.teamStage); }); };
   H.bclaim = function (el) {
