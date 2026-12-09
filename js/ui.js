@@ -405,7 +405,7 @@
       const el = e.target.closest ? e.target.closest('[data-act]') : null; if (!el || el.disabled) return;
       const fn = UI.handlers[el.dataset.act]; if (!fn) return;
       Sound.unlock(); if (el.dataset.act !== 'pull') Sound.play('click');
-      try { fn(el, e); } catch (err) { if (g.console) console.error(err); UI.toast('오류가 발생했습니다: ' + (err && err.message ? String(err.message).slice(0, 60) : '') + ' (새로고침 후 다시 시도)', true); }
+      try { fn(el, e); } catch (err) { if (g.console) console.error(err); if (g.PTD_DEBUG) g.PTD_DEBUG(err); UI.toast('오류가 발생했습니다: ' + (err && err.message ? String(err.message).slice(0, 60) : '') + ' (새로고침 후 다시 시도)', true); }
     });
     doc.addEventListener('input', function (e) {
       const el = e.target; if (el && el.dataset && el.dataset.act === 'svol') { const s = D().settings; s.vol = Number(el.value) / 100; Sound.config(s); Save.commit(); }
