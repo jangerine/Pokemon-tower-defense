@@ -204,7 +204,7 @@
       '<div class="gball"><i class="big-ball idle"></i></div><p class="mut">상급 확정까지 <b>' + left + '</b>회 · 누적 ' + d.pulls + '회</p>' +
       '<div class="btnrow"><button class="btn red big" data-act="pull" data-n="1">1회 뽑기<br><small>' + ico('ticket') + '1</small></button><button class="btn gold big" data-act="pull" data-n="10">10회 뽑기<br><small>' + ico('ticket') + '10 · 중급 이상 1마리 보장</small></button></div>' +
       '<p class="mut">뽑기권 보유: ' + ico('ticket') + '<b>' + d.tickets + '</b> <button class="btn xs" data-act="go" data-to="shop">뽑기권 구하기</button></p></div>' +
-      '<div class="win rates"><h3>등급별 확률</h3>' + rows + '<div class="btnrow"><button class="btn sm" data-act="pool">전체 목록 보기</button></div><p class="mut">뽑기 포켓몬은 <b>1시간마다</b> 바뀝니다. 최종진화·전설 등 강한 포켓몬은 <b>상급</b>, 중간 진화는 <b>중급</b>, 기본형은 <b>하급</b>이에요. 같은 포켓몬이 또 나오면 <b>중복 조각</b>이 되어 각성(★)·진화에 쓰입니다.</p></div></div>';
+      '<div class="win rates"><h3>등급별 확률</h3>' + rows + '<div class="btnrow"><button class="btn sm" data-act="pool">전체 목록 보기</button></div><p class="mut">뽑기 포켓몬은 <b>1시간마다</b> 바뀝니다. <b>성능(공격력·속도·사거리)</b> 상위 20%와 전설은 <b>상급</b>, 다음 30%는 <b>중급</b>, 나머지는 <b>하급</b>이에요. 같은 포켓몬이 또 나오면 <b>중복 조각</b>이 되어 각성(★)·진화에 쓰입니다.</p></div></div>';
   }
   setInterval(function () {
     const t = document.getElementById('bnTimer'); if (!t) return;
