@@ -51,8 +51,11 @@
       const opts = Game.evoTargets(id); to = to || opts[0];
       if (opts.indexOf(to) < 0) return { ok: false, reason: '진화할 수 없는 대상입니다.' };
       if (e.lv < s.evolveLv) return { ok: false, reason: 'Lv.' + s.evolveLv + '이 필요합니다.' };
-      if (S().coins < s.evolveCost) return { ok: false, reason: '코인이 부족합니다.' };
-      S().coins -= s.evolveCost;
+      const rq = PTD.evoReq(id, to), mats = S().mats;
+      if (S().coins < rq.coins) return { ok: false, reason: '코인이 부족합니다.' };
+      if (e.dupes < rq.shards) return { ok: false, reason: '중복 조각이 부족합니다. (' + rq.shards + '개 필요)' };
+      if ((mats[rq.matType] || 0) < rq.mat) return { ok: false, reason: PTD.TYPES[rq.matType].n + ' 결정이 부족합니다. 레이드에서 모을 수 있어요.' };
+      S().coins -= rq.coins; e.dupes -= rq.shards; mats[rq.matType] -= rq.mat;
       const have = S().owned[to]; let merged = false;
       if (have) { have.dupes += 1 + e.dupes; have.star = Math.max(have.star, e.star); have.lv = Math.max(have.lv, e.lv); merged = true; }
       else S().owned[to] = { lv: e.lv, dupes: e.dupes, star: e.star };
@@ -136,21 +139,47 @@
     },
 
     /* ---------- 스테이지 ---------- */
-    badgeCount: function () { return Object.keys(S().badges).filter(function (k) { const s = PTD.STAGES[Number(k) - 1]; return s && !s.league; }).length; },
+    badgeCount: function (region) { region = region || 'kanto'; return Object.keys(S().badges).filter(function (k) { const s = PTD.STAGES[Number(k) - 1]; return s && !s.league && s.region === region; }).length; },
+    isCleared: function (stageId) { return !!(S().stages[stageId] && S().stages[stageId].cleared); },
     hasBadge: function (stageId) { return !!S().badges[stageId]; },
     isUnlocked: function (stageId) {
       const st = PTD.STAGES[stageId - 1];
-      if (st && st.requireBadges) return Game.badgeCount() >= st.requireBadges;
+      if (st && st.requireBadges) return Game.badgeCount(st.region) >= st.requireBadges;
       return stageId <= 1 || !!(S().stages[stageId - 1] && S().stages[stageId - 1].cleared);
     },
     /** 배지 이벤트: 배지 N개 모으면 보상 */
-    badgeEvents: function () { return PTD.BADGE_EVENTS.map(function (e) { return Object.assign({ claimed: !!S().badgeClaimed[e.n], ready: Game.badgeCount() >= e.n }, e); }); },
-    claimBadgeEvent: function (n) {
-      const e = PTD.BADGE_EVENTS.filter(function (x) { return x.n === n; })[0], d = S();
+    badgeEvents: function (region) {
+      region = region || 'kanto'; const cnt = Game.badgeCount(region);
+      return (PTD.REGIONS[region].events || []).map(function (e) { const k = e.key || e.n; return Object.assign({}, e, { key: k, claimed: !!S().badgeClaimed[k], ready: cnt >= e.n }); });
+    },
+    claimBadgeEvent: function (key) {
+      const d = S(); let e = null, region = null;
+      Object.keys(PTD.REGIONS).forEach(function (r) { (PTD.REGIONS[r].events || []).forEach(function (x) { if (String(x.key || x.n) === String(key)) { e = x; region = r; } }); });
       if (!e) return { ok: false, reason: '없는 이벤트입니다.' };
-      if (d.badgeClaimed[n]) return { ok: false, reason: '이미 받았습니다.' };
-      if (Game.badgeCount() < n) return { ok: false, reason: '배지가 부족합니다.' };
-      d.badgeClaimed[n] = true; d.tickets += e.tickets || 0; d.gems += e.gems || 0; d.coins += e.coins || 0; PTD.Save.commit(true); return { ok: true, e: e };
+      const k = e.key || e.n;
+      if (d.badgeClaimed[k]) return { ok: false, reason: '이미 받았습니다.' };
+      if (Game.badgeCount(region) < e.n) return { ok: false, reason: '배지가 부족합니다.' };
+      d.badgeClaimed[k] = true; d.tickets += e.tickets || 0; d.gems += e.gems || 0; d.coins += e.coins || 0; PTD.Save.commit(true); return { ok: true, e: e };
+    },
+    /* ---------- 속성 레이드 ---------- */
+    raidLeft: function () { const r = S().raid, t = Game.today(); if (r.day !== t) { r.day = t; r.used = 0; } return Math.max(0, PTD.RAID_DAILY - r.used); },
+    matCount: function (type) { return S().mats[type] || 0; },
+    raidUnlocked: function (raid) { return Game.isCleared(raid.requireStage); },
+    /** 입장 처리: 무료 횟수가 없으면 보석 사용 */
+    enterRaid: function (raid) {
+      if (!Game.raidUnlocked(raid)) return { ok: false, reason: '스테이지 ' + raid.requireStage + ' 클리어가 필요합니다.' };
+      const d = S(); let paid = 0;
+      if (Game.raidLeft() > 0) d.raid.used++;
+      else { if (d.gems < PTD.RAID_EXTRA_GEMS) return { ok: false, reason: '오늘의 무료 입장을 모두 썼습니다. (추가 입장: 보석 ' + PTD.RAID_EXTRA_GEMS + ')' }; d.gems -= PTD.RAID_EXTRA_GEMS; paid = PTD.RAID_EXTRA_GEMS; }
+      PTD.Save.commit(true); return { ok: true, paid: paid };
+    },
+    finishRaid: function (raid, b) {
+      const d = S(), won = b.state === 'won', T = PTD.RAID_TIERS[raid.tier];
+      const frac = won ? 1 : Math.min(1, b.stats.wavesCleared / raid.waves) * 0.5; // 패배해도 진행도의 절반만큼 지급
+      const mat = Math.floor(raid.reward.mat * frac), coins = Math.floor(b.stats.coinsEarned * C.COIN_CONVERT);
+      if (mat) d.mats[raid.type] = (d.mats[raid.type] || 0) + mat;
+      d.coins += coins; d.stats.battles++; d.stats.kills += b.stats.kills; if (won) d.stats.wins++;
+      PTD.Save.commit(true); return { won: won, mat: mat, matType: raid.type, coins: coins };
     },
     storySeen: function (k) { return !!S().story.seen[k]; },
     markStory: function (k) { S().story.seen[k] = true; PTD.Save.commit(); },
