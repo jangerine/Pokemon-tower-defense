@@ -88,7 +88,10 @@
     const d = D();
     const reg = curRegion();
     const tabs = Object.keys(PTD.REGIONS).map(function (r) { return '<button class="btn sm ' + (reg === r ? 'on' : '') + '" data-act="rtab" data-r="' + r + '">' + PTD.REGIONS[r].name + '</button>'; }).join('');
-    return '<div class="rtabs">' + tabs + '</div>' + badgeCase(reg) + '<div class="stage-list">' + PTD.stagesOf(reg).map(function (s) {
+    const mode = UI.mode || 'story';
+    const mtabs = '<div class="rtabs mtabs"><button class="btn sm ' + (mode === 'story' ? 'on' : '') + '" data-act="mtab" data-m="story">스토리 (도로)</button><button class="btn sm ' + (mode === 'gym' ? 'on' : '') + '" data-act="mtab" data-m="gym">관장전</button></div>';
+    const list = mode === 'story' ? PTD.ROUTES.filter(function (s) { return s.region === reg; }) : PTD.STAGES.filter(function (s) { return s.region === reg; });
+    return mtabs + '<div class="rtabs">' + tabs + '</div>' + (mode === 'gym' ? badgeCase(reg) : '<div class="win storyhead"><b>스토리 모드</b><p class="mut">도로를 따라 마을로 향하세요. 도로를 클리어하면 그 마을의 <b>관장전</b>이 열립니다.</p></div>') + '<div class="stage-list">' + list.map(function (s) {
       const un = Game.isUnlocked(s.id), st = d.stages[s.id] || { stars: 0, cleared: false }, boss = PTD.ENEMIES[s.boss], has = !!d.badges[s.id];
       const stars = [1, 2, 3].map(function (i) { return '<i class="ico star' + (i <= st.stars ? '' : ' off') + '"></i>'; }).join('');
       if (s.route) {
@@ -104,7 +107,7 @@
         '<div class="s-row">' + spr(boss.sprite, 36) + '<span>에이스 <b>' + esc(s.ace) + '</b><br>웨이브 ' + s.waves + '</span><span class="sbadge' + (has ? '' : ' no') + '">' + spr('badge' + s.badge.n, 28, has ? '' : 'sil') + '</span></div>' +
         '<div class="stars">' + stars + '</div>' +
         '<div class="s-rew">' + ico('coin') + fmt(st.cleared ? s.repeat.coins : s.reward.coins) + ' ' + ico('ticket') + (st.cleared ? s.repeat.tickets : s.reward.tickets) + (st.cleared ? '' : ' ' + ico('gem') + s.reward.gems) + (has ? '' : ' · ' + esc(s.badge.name)) + '</div></div>' +
-        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + (s.league ? '배지 ' + s.requireBadges + '개 필요 (' + Game.badgeCount(s.region) + '/' + s.requireBadges + ')' : esc(PTD.prevOf(s.id).name) + ' 클리어 필요') + '</span></div>') + '</div>';
+        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + (s.league ? '배지 ' + s.requireBadges + '개 필요 (' + Game.badgeCount(s.region) + '/' + s.requireBadges + ')' : (Game.routeDone(s.id) ? esc(PTD.STAGES[s.id - 2].name) : esc(PTD.routeById(PTD.ROUTE_BASE + s.id).name + '(스토리)')) + ' 클리어 필요') + '</span></div>') + '</div>';
     }).join('') + '</div>';
   }
   UI.teamSel = [];
@@ -347,6 +350,7 @@
     const raid = PTD.raidById(Number(el.dataset.id)), left = Game.raidLeft();
     UI.confirm(raid.name + '에 도전할까요? ' + (left > 0 ? '(오늘 무료 입장 ' + left + '회 남음)' : '(무료 입장 소진 - 보석 ' + PTD.RAID_EXTRA_GEMS + ' 사용)'), function () { UI.startRaid(raid.id); }, { yes: '입장' });
   };
+  H.mtab = function (el) { UI.mode = el.dataset.m; UI.refresh(); };
   H.rtab = function (el) { UI.region = el.dataset.r; UI.refresh(); };
   H.replay = function (el) { const keep = el.dataset.keep; if (keep) UI.closeModal(); PTD.Story.play(el.dataset.k, function () { if (keep) teamModal(UI.teamStage); }); };
   H.bclaim = function (el) {
