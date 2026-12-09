@@ -85,6 +85,9 @@
       if (this.state === 'prep') this.state = 'play';
       const w = this.waves[this.wave]; this.wave++;
       if (w.w > 1) { const pb = 10 + (w.w - 1) * 3; this.gain(pb); this.emit('waveClear', { w: w.w - 1, bonus: pb }); } // 웨이브 하나를 넘길 때마다 수입
+      let wg = 0; // 재물 캐릭터(나옹 계열)의 웨이브 수입
+      for (const t of this.towers) { const g = t.sp.fx && t.sp.fx.waveGold; if (g) wg += Math.round(g.amt * (1 + 0.2 * (this.team[t.slot].star || 0) + 0.5 * (t.tier || 0))); }
+      if (wg > 0) { this.gain(wg); this.emit('waveGold', { n: wg }); }
       const info = this.waveInfo[w.w] = { left: 0 }; let last = this.time;
       for (const gr of w.groups) for (let i = 0; i < gr.n; i++) {
         const at = this.time + gr.delay + i * gr.gap; last = Math.max(last, at);
@@ -213,6 +216,7 @@
       for (let i = 0; i < this.towers.length; i++) {
         const t = this.towers[i];
         if (t.anim > 0) t.anim -= dt; if (t.spawnT > 0) { t.spawnT -= dt; continue; }
+        if (t.sp.fx && t.sp.fx.noAttack) continue; // 재물 캐릭터는 공격하지 않음
         t.cd -= dt; if (t.cd > 0) continue;
         const list = this.targets(t, t.sp.atkType === 'multi' ? t.sp.multi : 1);
         if (!list.length) { t.cd = 0; continue; }
