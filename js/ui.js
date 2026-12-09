@@ -51,7 +51,7 @@
     const view = $('#view'), prev = $('.body', view), sc = prev && UI.lastScreen === name ? prev.scrollTop : 0;
     view.innerHTML = '<header class="bar"><button class="btn sm" data-act="back">뒤로</button><h2>' + TITLES[name] + '</h2><div class="res">' + UI.resHtml() + '</div></header><div class="body ' + name + '">' + R(arg) + '</div>';
     UI.lastScreen = name; Sprites.paintAll(view);
-    $$('canvas[data-stage]', view).forEach(function (cv) { PTD.Renderer.mapPreview(cv, PTD.STAGES[Number(cv.getAttribute('data-stage')) - 1]); });
+    $$('canvas[data-stage]', view).forEach(function (cv) { PTD.Renderer.mapPreview(cv, PTD.stageById(Number(cv.getAttribute('data-stage')))); });
     const body = $('.body', view); if (body) body.scrollTop = sc;
     showScreen('view'); if (UI.musicName !== 'menu') Sound.music('menu'); UI.musicName = 'menu';
   };
@@ -88,22 +88,30 @@
     const d = D();
     const reg = curRegion();
     const tabs = Object.keys(PTD.REGIONS).map(function (r) { return '<button class="btn sm ' + (reg === r ? 'on' : '') + '" data-act="rtab" data-r="' + r + '">' + PTD.REGIONS[r].name + '</button>'; }).join('');
-    return '<div class="rtabs">' + tabs + '</div>' + badgeCase(reg) + '<div class="stage-list">' + PTD.STAGES.filter(function (s) { return s.region === reg; }).map(function (s) {
+    return '<div class="rtabs">' + tabs + '</div>' + badgeCase(reg) + '<div class="stage-list">' + PTD.stagesOf(reg).map(function (s) {
       const un = Game.isUnlocked(s.id), st = d.stages[s.id] || { stars: 0, cleared: false }, boss = PTD.ENEMIES[s.boss], has = !!d.badges[s.id];
       const stars = [1, 2, 3].map(function (i) { return '<i class="ico star' + (i <= st.stars ? '' : ' off') + '"></i>'; }).join('');
+      if (s.route) {
+        return '<div class="win card stage route ' + (un ? '' : 'locked') + (st.cleared ? ' done' : '') + '" data-act="' + (un ? 'stage' : 'locked') + '" data-id="' + s.id + '">' +
+          '<canvas class="prev" data-stage="' + s.id + '"></canvas><div class="s-info"><div class="s-no">ROUTE → ' + esc(s.gym) + '</div><h3>' + esc(s.name) + '</h3><p>도로를 막은 야생 포켓몬 <b>' + esc(s.ace) + '</b> · 웨이브 ' + s.waves + '</p>' +
+          '<div class="s-row">' + spr(boss.sprite, 36) + '<span class="mut">' + (st.cleared ? '도착 완료' : '마을로 가는 길') + '</span></div><div class="stars">' + stars + '</div>' +
+          '<div class="s-rew">' + ico('coin') + fmt(st.cleared ? s.repeat.coins : s.reward.coins) + ' ' + ico('ticket') + (st.cleared ? s.repeat.tickets : s.reward.tickets) + (st.cleared ? '' : ' ' + ico('gem') + s.reward.gems) + '</div></div>' +
+          (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + esc(PTD.prevOf(s.id).name) + ' 클리어 필요</span></div>') + '</div>';
+      }
       return '<div class="win card stage ' + (un ? '' : 'locked') + '" data-act="' + (un ? 'stage' : 'locked') + '" data-id="' + s.id + '">' +
         '<canvas class="prev" data-stage="' + s.id + '"></canvas>' +
         '<div class="s-info"><div class="s-no">' + (s.league ? 'LEAGUE' : 'GYM ' + (s.id - (s.region === 'johto' ? 9 : 0))) + ' · ' + esc(s.gym) + '</div><h3>' + esc(s.name) + '</h3><p>' + (s.league ? (s.region === 'johto' ? '바다의 수호자' : '신호의 주인') : '관장 <b>' + esc(s.leader) + '</b>') + ' · ' + (PTD.TYPES[s.gymType] ? PTD.TYPES[s.gymType].n : '') + ' 타입</p>' +
         '<div class="s-row">' + spr(boss.sprite, 36) + '<span>에이스 <b>' + esc(s.ace) + '</b><br>웨이브 ' + s.waves + '</span><span class="sbadge' + (has ? '' : ' no') + '">' + spr('badge' + s.badge.n, 28, has ? '' : 'sil') + '</span></div>' +
         '<div class="stars">' + stars + '</div>' +
         '<div class="s-rew">' + ico('coin') + fmt(st.cleared ? s.repeat.coins : s.reward.coins) + ' ' + ico('ticket') + (st.cleared ? s.repeat.tickets : s.reward.tickets) + (st.cleared ? '' : ' ' + ico('gem') + s.reward.gems) + (has ? '' : ' · ' + esc(s.badge.name)) + '</div></div>' +
-        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + (s.league ? '배지 ' + s.requireBadges + '개 필요 (' + Game.badgeCount(s.region) + '/' + s.requireBadges + ')' : esc(PTD.STAGES[s.id - 2].name) + ' 클리어 필요') + '</span></div>') + '</div>';
+        (un ? '' : '<div class="lockov">' + ico('lock') + '<span>' + (s.league ? '배지 ' + s.requireBadges + '개 필요 (' + Game.badgeCount(s.region) + '/' + s.requireBadges + ')' : esc(PTD.prevOf(s.id).name) + ' 클리어 필요') + '</span></div>') + '</div>';
     }).join('') + '</div>';
   }
   UI.teamSel = [];
   function teamModal(stageId) {
     const d = D(); UI.teamSel = d.team.filter(function (id) { return d.owned[id]; }).slice(); UI.teamStage = stageId;
-    const st = PTD.STAGES[stageId - 1];
+    const st = PTD.stageById(stageId);
+    if (st.route) { UI.modal('<h3>' + esc(st.name) + ' <small class="mut">→ ' + esc(st.gym) + '</small></h3><p class="mut">도로를 지키는 야생 포켓몬 ' + esc(st.ace) + '을(를) 쓰러뜨리면 ' + esc(st.gym) + '에 도착합니다. 출전 포켓몬을 고르세요.</p><div id="teamBox"></div>', 'wide'); renderTeamBox(); return; }
     UI.modal('<h3>' + esc(st.name) + ' - 관장 ' + esc(st.leader) + '</h3><p class="quote">"' + esc(st.quote) + '"</p><p class="mut">에이스 ' + esc(st.ace) + '을(를) 쓰러뜨리면 ' + esc(st.badge.name) + (st.league ? '(을)를 얻고 이야기가 마무리됩니다.' : '를 얻습니다.') + ' 최대 ' + C.MAX_TEAM + '마리까지 선택하세요. 전투 중 같은 포켓몬을 최대 ' + C.MAX_COPIES + '번 배치할 수 있습니다.</p><div class="btnrow rp"><button class="btn xs" data-act="replay" data-k="s' + stageId + 'pre" data-keep="1">스토리 보기</button>' + (Game.storySeen('s' + stageId + 'post') ? '<button class="btn xs" data-act="replay" data-k="s' + stageId + 'post" data-keep="1">클리어 스토리</button>' : '') + '</div><div id="teamBox"></div>', 'wide');
     renderTeamBox();
   }
@@ -330,7 +338,7 @@
   H.locked = function () { UI.toast('조건을 먼저 달성하세요. (이전 스테이지 클리어 / 리그는 배지 8개)', true); };
   H.stage = function (el) {
     const id = Number(el.dataset.id);
-    const pk = PTD.REGIONS[PTD.STAGES[id - 1].region].prologue;
+    const pk = PTD.REGIONS[PTD.stageById(id).region].prologue;
     PTD.Story.auto(pk, function () { PTD.Story.auto('s' + id + 'pre', function () { teamModal(id); }); });
   };
   H.pool = poolModal;
