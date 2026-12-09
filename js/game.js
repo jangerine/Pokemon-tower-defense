@@ -75,23 +75,54 @@
     },
 
     /* ---------- 뽑기 ---------- */
-    rollRarity: function (forceLegend) {
-      if (forceLegend) return 3;
+    /** 등급: 0 하 / 1 중 / 2 상 (최종진화·강한 포켓몬은 상) */
+    GRADES: [{ id: 0, name: '하급', rate: 62, color: '#8a8f98' }, { id: 1, name: '중급', rate: 30, color: '#3c8de0' }, { id: 2, name: '상급', rate: 8, color: '#f0b429' }],
+    gradeOf: function (id) {
+      if (!Game._par) {
+        Game._par = {};
+        Object.keys(SP).forEach(function (k) { [].concat(SP[k].evolveTo || []).forEach(function (t) { Game._par[t] = k; }); });
+      }
+      const s = SP[id], hasPar = !!Game._par[id], hasNext = [].concat(s.evolveTo || []).length > 0;
+      if (s.rarity >= 2) return 2;
+      if (hasPar && !hasNext) return 2;
+      if (hasPar || s.rarity === 1) return 1;
+      return 0;
+    },
+    gradePool: function (gr) {
+      Game._gp = Game._gp || {};
+      if (!Game._gp[gr]) Game._gp[gr] = PTD.GACHA_POOL.reduce(function (a, l) { return a.concat(l); }, []).filter(function (id) { return Game.gradeOf(id) === gr; });
+      return Game._gp[gr];
+    },
+    hourIdx: function () { return Math.floor(Date.now() / 3600000); },
+    /** 시간별 배너: 상 1 / 중 2 / 하 2 (같은 시간엔 모두 같은 결과) */
+    banner: function (h) {
+      h = h == null ? Game.hourIdx() : h;
+      let s = (h * 2654435761 + 12345) >>> 0;
+      const rnd = function () { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+      const pick = function (gr, n) {
+        const p = Game.gradePool(gr).slice(), out = [];
+        for (let i = 0; i < n && p.length; i++) out.push(p.splice(Math.floor(rnd() * p.length), 1)[0]);
+        return out;
+      };
+      return { hour: h, nextAt: (h + 1) * 3600000, picks: [{ g: 2, ids: pick(2, 1) }, { g: 1, ids: pick(1, 2) }, { g: 0, ids: pick(0, 2) }] };
+    },
+    rollGrade: function (forceTop) {
+      if (forceTop) return 2;
       let r = Math.random() * 100, acc = 0;
-      for (let i = 0; i < PTD.RARITY.length; i++) { acc += PTD.RARITY[i].rate; if (r < acc) return i; }
+      for (let i = 0; i < Game.GRADES.length; i++) { acc += Game.GRADES[i].rate; if (r < acc) return i; }
       return 0;
     },
     /** n회 뽑기. 티켓 부족 시 null */
     pull: function (n) {
       const d = S(); if (d.tickets < n) return null;
-      d.tickets -= n; const res = [];
+      d.tickets -= n; const res = [], bn = Game.banner();
       for (let i = 0; i < n; i++) {
         d.pity++; d.pulls++;
-        const legend = d.pity >= C.GACHA_PITY;
-        let rar = Game.rollRarity(legend); if (rar === 3) d.pity = 0;
-        if (n >= 10 && i === n - 1 && !res.some(function (r) { return r.rarity >= 1; }) && rar < 1) rar = 1; // 10연 희귀 이상 1마리 보장
-        const pool = PTD.GACHA_POOL[rar]; const id = pool[Math.floor(Math.random() * pool.length)];
-        res.push(Object.assign({ id: id, rarity: rar }, Game.addSpecies(id)));
+        let gr = Game.rollGrade(d.pity >= C.GACHA_PITY); if (gr === 2) d.pity = 0;
+        if (n >= 10 && i === n - 1 && gr < 1 && !res.some(function (r) { return r.grade >= 1; })) gr = 1; // 10연 중급 이상 1마리 보장
+        const ids = bn.picks.filter(function (p) { return p.g === gr; })[0].ids;
+        const id = ids[Math.floor(Math.random() * ids.length)];
+        res.push(Object.assign({ id: id, rarity: SP[id].rarity, grade: gr }, Game.addSpecies(id)));
       }
       PTD.Save.commit(true); return res;
     },
