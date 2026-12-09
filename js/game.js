@@ -178,9 +178,12 @@
     isCleared: function (stageId) { return !!(S().stages[stageId] && S().stages[stageId].cleared); },
     hasBadge: function (stageId) { return !!S().badges[stageId]; },
     isUnlocked: function (stageId) {
-      const st = PTD.STAGES[stageId - 1];
-      if (st && st.requireBadges) return Game.badgeCount(st.region) >= st.requireBadges;
-      return stageId <= 1 || !!(S().stages[stageId - 1] && S().stages[stageId - 1].cleared);
+      const st = PTD.stageById(stageId), idx = PTD.stageIndex(stageId); if (!st || idx < 0) return false;
+      const done = function (id) { return !!(S().stages[id] && S().stages[id].cleared); };
+      let ok = idx === 0 || done(stageId) || done(PTD.STAGE_ORDER[idx - 1].id);
+      for (let i = idx + 1; !ok && i < PTD.STAGE_ORDER.length; i++) if (done(PTD.STAGE_ORDER[i].id)) ok = true; // 이전 세이브 호환
+      if (st.requireBadges) return ok && Game.badgeCount(st.region) >= st.requireBadges;
+      return ok;
     },
     /** 배지 이벤트: 배지 N개 모으면 보상 */
     badgeEvents: function (region) {
@@ -232,7 +235,7 @@
         newStars = Math.max(0, stars - prev.stars); gems += newStars * 5;
         d.stages[stage.id] = { cleared: true, stars: Math.max(prev.stars, stars) };
         d.stats.wins++;
-        if (!d.badges[stage.id]) { d.badges[stage.id] = true; badge = stage.badge; }
+        if (stage.badge && !d.badges[stage.id]) { d.badges[stage.id] = true; badge = stage.badge; }
       }
       d.stats.battles++; d.stats.kills += b.stats.kills;
       d.coins += coins; d.tickets += tickets; d.gems += gems;
