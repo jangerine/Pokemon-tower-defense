@@ -264,7 +264,7 @@
       try {
         const b = { stage: stage }; const map = PTD.buildMap(stage); const cv = buildMapCanvas(stage, map);
         canvas.width = C.W; canvas.height = C.H; const x = canvas.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(cv, 0, 0); void b;
-      } catch (e) { /* 미리보기 실패는 무시 */ }
+      } catch (e) { if (g.console) console.error("mapPreview", e); }
     },
 
     /** 타이틀 배경: 하늘, 구름, 언덕, 걸어 다니는 포켓몬 */
