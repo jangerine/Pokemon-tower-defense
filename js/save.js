@@ -10,7 +10,7 @@
 
   function defaults() {
     return {
-      v: 1, coins: 300, tickets: 5, gems: 30, candy: 0, inf: { best: 0 },
+      v: 1, coins: 300, tickets: 5, gems: 30, candy: 0, inf: { best: 0 }, quest: null,
       owned: {
         charmander: { lv: 1, dupes: 0, star: 0 },
         squirtle: { lv: 1, dupes: 0, star: 0 },
@@ -33,6 +33,12 @@
     if (!raw || typeof raw !== 'object') return d;
     const out = defaults();
     out.coins = Math.floor(num(raw.coins, d.coins)); out.tickets = Math.floor(num(raw.tickets, d.tickets)); out.gems = Math.floor(num(raw.gems, d.gems));
+    out.quest = null;
+    if (raw.quest && typeof raw.quest === 'object' && Array.isArray(raw.quest.daily) && Array.isArray(raw.quest.weekly)) {
+      const cl = function (x) { return x && typeof x === 'object' && typeof x.kind === 'string' && x.reward ? { id: String(x.id), kind: x.kind, n: Math.max(1, Math.floor(num(x.n, 1))), p: Math.floor(num(x.p, 0)), claimed: !!x.claimed, args: x.args && typeof x.args === 'object' ? x.args : {},
+        reward: { coins: Math.floor(num(x.reward.coins, 0)), gems: Math.floor(num(x.reward.gems, 0)), tickets: Math.floor(num(x.reward.tickets, 0)), candy: Math.floor(num(x.reward.candy, 0)) } } : null; };
+      out.quest = { day: String(raw.quest.day || ''), week: String(raw.quest.week || ''), daily: raw.quest.daily.map(cl).filter(Boolean), weekly: raw.quest.weekly.map(cl).filter(Boolean), dBonus: !!raw.quest.dBonus, wBonus: !!raw.quest.wBonus };
+    }
     out.candy = Math.floor(num(raw.candy, 0)); out.inf = { best: Math.floor(num(raw.inf && raw.inf.best, 0, 0, 100000)) };
     out.owned = {};
     if (raw.owned && typeof raw.owned === 'object') {
