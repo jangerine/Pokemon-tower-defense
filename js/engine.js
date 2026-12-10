@@ -61,11 +61,11 @@
   class Battle {
     constructor(stage, team, opts) {
       opts = opts || {};
-      this.stage = stage; this.map = PTD.buildMap(stage); this.waves = PTD.genWaves(stage);
+      this.stage = stage; this.map = PTD.buildMap(stage); this.waves = stage.infinite ? null : PTD.genWaves(stage);
       this.team = team.map(function (t) { return { sid: t.sid, lv: t.lv, star: t.star, placed: 0 }; });
       this.lives = this.maxLives = stage.lives; this.coins = stage.coins;
       this.towers = []; this.enemies = []; this.projs = []; this.fx = []; this.events = [];
-      this.time = 0; this.state = 'prep'; this.wave = 0; this.totalWaves = stage.waves;
+      this.time = 0; this.state = 'prep'; this.wave = 0; this.totalWaves = stage.infinite ? Infinity : stage.waves;
       this.queue = []; this.nextAt = 0; this.waveInfo = {}; this.uid = 1;
       this.lifeBonusGiven = false; this.revived = false; this.shake = 0;
       this.quality = opts.quality === 0 ? 0 : 1; this.dmgText = opts.dmgText !== false;
@@ -83,7 +83,7 @@
     startWave() {
       if (this.state === 'won' || this.state === 'lost' || this.wave >= this.totalWaves) return false;
       if (this.state === 'prep') this.state = 'play';
-      const w = this.waves[this.wave]; this.wave++;
+      const w = this.waves ? this.waves[this.wave] : PTD.genInfWave(this.wave + 1); this.wave++;
       if (w.w > 1) { const pb = 10 + (w.w - 1) * 3; this.gain(pb); this.emit('waveClear', { w: w.w - 1, bonus: pb }); } // 웨이브 하나를 넘길 때마다 수입
       let wg = 0; // 재물 캐릭터(나옹 계열)의 웨이브 수입
       for (const t of this.towers) { const g = t.sp.fx && t.sp.fx.waveGold; if (g) wg += Math.round(g.amt * (1 + 0.2 * (this.team[t.slot].star || 0) + 0.5 * (t.tier || 0))); }
@@ -91,7 +91,7 @@
       const info = this.waveInfo[w.w] = { left: 0 }; let last = this.time;
       for (const gr of w.groups) for (let i = 0; i < gr.n; i++) {
         const at = this.time + gr.delay + i * gr.gap; last = Math.max(last, at);
-        this.queue.push({ at: at, e: gr.e, hpMul: w.hpMul, w: w.w }); info.left++;
+        this.queue.push({ at: at, e: gr.e, hpMul: w.hpMul, bm: w.bossMul || 1, w: w.w }); info.left++;
       }
       this.queue.sort(function (a, b) { return a.at - b.at; });
       this.nextAt = last + C.WAVE_GAP;
@@ -112,7 +112,7 @@
     }
     spawnEnemy(q) {
       const def = EN[q.e]; if (!def) { this.waveDone(q.w); return; }
-      const hp = def.kind === 'boss' ? def.hp : def.hp * q.hpMul;
+      const hp = def.kind === 'boss' ? def.hp * (q.bm || 1) : def.hp * q.hpMul;
       const e = { uid: this.uid++, id: q.e, def: def, hp: hp, maxHp: hp, dist: 0, seg: 0, x: 0, y: 0, w: q.w, slowT: 0, slowF: 1, stunT: 0, stunKind: '', burnT: 0, burnDps: 0,
         poisonT: 0, poisonDps: 0, stacks: 0, curseT: 0, curseM: 1, flash: 0, dead: false, ph: Math.random() * 6, scale: def.scale || 1 };
       e.rw = def.kind === 'boss' ? def.reward : Math.round(def.reward * (1 + 0.07 * (q.w - 1)));
