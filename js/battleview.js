@@ -189,7 +189,7 @@
     const b = B.b; if (!b || B.ended) return;
     if (B.paused) { B.paused = false; UI.closeModal(); B.last = performance.now(); return; }
     B.paused = true;
-    UI.modal('<h2>일시정지</h2><div class="btncol"><button class="btn red" data-act="bresume">계속하기</button><button class="btn" data-act="brestart">다시 시작</button><button class="btn" data-act="fs">전체화면</button><button class="btn" data-act="bquit">포기하고 나가기</button></div>', 'small center');
+    UI.modal('<h2>일시정지</h2><div class="btncol"><button class="btn red" data-act="bresume">계속하기</button><button class="btn" data-act="brestart">다시 시작</button><button class="btn" data-act="bquit">포기하고 나가기</button></div>', 'small center');
   }
 
   H.bup = function () { const t = B.view.selTower, b = B.b; if (!t || !b) return; const r = b.upgrade(t); if (!r.ok) UI.toast(r.reason, true); };
