@@ -284,7 +284,8 @@
   function hx(a) { return '#' + a.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
   function shade(h, k) { // k>0 밝게, k<0 어둡게 (약간 보라빛으로 틴트해 도트 느낌을 살림)
     const key = h + k; if (cc[key]) return cc[key]; const c = rgbOf(h);
-    const r = k >= 0 ? c.map(function (v) { return v + (255 - v) * k; }) : c.map(function (v, i) { return v * (1 + k) * (i === 2 ? 1.06 : i === 0 ? 0.98 : 1); });
+    // 밝은 쪽은 따뜻한 노란빛, 어두운 쪽은 차가운 보랏빛으로 색상을 살짝 이동 (도트 아트의 색 이동 기법)
+    const r = k >= 0 ? c.map(function (v, i) { return v + (255 - v) * k * (i === 2 ? 0.8 : 1) + (i === 0 ? 5 : i === 1 ? 2 : 0) * k * 4; }) : c.map(function (v, i) { return v * (1 + k) * (i === 2 ? 1.12 : i === 0 ? 0.94 : 0.98); });
     return (cc[key] = hx(r));
   }
   function lum(h) { const c = rgbOf(h); return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; }
@@ -304,8 +305,16 @@
     }
     // 2) 내부 음영: 아래쪽 1/3 은 살짝 어둡게 (볼륨감)
     let minY = N, maxY = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (px[y * N + x]) { if (y < minY) minY = y; if (y > maxY) maxY = y; }
-    const cut = minY + (maxY - minY) * 0.66;
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = sh[y * N + x]; if (c && y > cut && lum(c) > 60 && lum(c) < 230 && ((x + y) & 1) === 0 && px[y * N + x] === c) sh[y * N + x] = shade(c, -0.1); }
+    const cut = minY + (maxY - minY) * 0.64;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = sh[y * N + x]; if (c && y > cut && lum(c) > 60 && lum(c) < 235 && px[y * N + x] === c) sh[y * N + x] = shade(c, (y > cut + (maxY - cut) * 0.55 ? -0.12 : -0.06) * (lum(c) > 190 ? 0.6 : 1)); }
+    // 눈 반짝임: 2x2 짙은 점(눈)의 왼쪽 위에 흰 점
+    const seen = {};
+    for (let y = 1; y < N - 2; y++) for (let x = 1; x < N - 2; x++) {
+      const i = y * N + x; if (seen[i] || !px[i] || lum(px[i]) > 45 || px[i] !== px[i + 1] || px[i] !== px[i + N] || px[i] !== px[i + N + 1]) continue;
+      const u = px[i - 1], t = px[i - N]; if (!u || !t || lum(u) < 60 || lum(t) < 60) continue; // 주변이 밝은 면 위에 있는 눈만
+      seen[i] = seen[i + 1] = seen[i + N] = seen[i + N + 1] = 1; if (px[i + 2] === px[i] || px[i + 2 * N] === px[i]) continue; // 입·선 제외
+      sh[i] = '#ffffff';
+    }
     // 3) 아웃라인: 인접한 색의 어두운 톤 (선택적 아웃라인) + 외곽은 짙은 색
     const out = sh.slice();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
