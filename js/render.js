@@ -100,6 +100,17 @@
         for (let i = 0; i < 6; i++) fr(ctx, x + ((r() * 18) | 0) * 2, y + ((r() * 18) | 0) * 2, 2, 2, th.pdot);
       }
     }
+    // 질감: 큰 얼룩, 풀잎/자갈, 부드러운 가장자리 음영
+    for (let row = 0; row < map.rows; row++) for (let col = 0; col < map.cols; col++) {
+      const t = g2[row][col], x = col * T, y = row * T;
+      if (!t.path) {
+        ctx.globalAlpha = 0.22; for (let i = 0; i < 2; i++) { const bx = x + 4 + ((r() * 26) | 0), by = y + 4 + ((r() * 26) | 0); ctx.fillStyle = r() < .5 ? th.hi : th.dot; ctx.beginPath(); ctx.ellipse(bx, by, 6 + r() * 6, 4 + r() * 4, 0, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
+        for (let i = 0; i < 3; i++) { const bx = x + 2 + ((r() * 17) | 0) * 2, by = y + 6 + ((r() * 15) | 0) * 2, c = r() < .5 ? th.dot : th.hi; fr(ctx, bx, by, 2, 4, c); fr(ctx, bx + 2, by + 2, 2, 2, c); fr(ctx, bx - 2, by + 2, 2, 2, c); }
+      } else {
+        for (let i = 0; i < 5; i++) { const bx = x + 2 + ((r() * 17) | 0) * 2, by = y + 2 + ((r() * 17) | 0) * 2; fr(ctx, bx, by, 4, 2, th.pdot); fr(ctx, bx, by + 2, 4, 1, th.edge); }
+        ctx.globalAlpha = 0.12; fr(ctx, x, y + T - 6, T, 6, '#000'); ctx.globalAlpha = 0.14; fr(ctx, x, y, T, 4, '#fff'); ctx.globalAlpha = 1;
+      }
+    }
     for (let row = 0; row < map.rows; row++) for (let col = 0; col < map.cols; col++) {
       const t = g2[row][col]; if (!t.path) continue; const x = col * T, y = row * T;
       const isP = function (c, rr) { return c >= 0 && rr >= 0 && c < map.cols && rr < map.rows ? g2[rr][c].path : (c < 0 || rr < 0 || c >= map.cols || rr >= map.rows) && true; };
@@ -113,6 +124,9 @@
       const t = g2[row][col], x = col * T, y = row * T; if (t.path) continue;
       if (t.block && BLOCKS[t.block]) BLOCKS[t.block](ctx, x, y); else if (t.deco) decoSmall(ctx, stage.theme, t.deco, x, y, r);
     }
+    // 비네트(가장자리를 살짝 어둡게) + 풀밭 위 길가 그림자
+    const vg = ctx.createRadialGradient(C.W / 2, C.H / 2, C.H * 0.45, C.W / 2, C.H / 2, C.W * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,20,.28)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, C.W, C.H);
     return cv;
   }
 
