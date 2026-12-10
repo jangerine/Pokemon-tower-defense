@@ -42,12 +42,12 @@
   /* ---------- 화면 전환 ---------- */
   function showScreen(name) { ['title', 'view', 'battle'].forEach(function (n) { const el = $('#' + n); if (el) el.classList.toggle('active', n === name); }); }
   UI.showScreen = showScreen;
-  const TITLES = { stages: '스테이지 선택', dex: '포켓몬 도감', gacha: '포켓몬 뽑기', manage: '포켓몬 관리', shop: '상점', raid: '속성 레이드', settings: '설정' };
+  const TITLES = { stages: '스테이지 선택', dex: '포켓몬 도감', gacha: '포켓몬 뽑기', manage: '포켓몬 관리', shop: '상점', raid: '속성 레이드', quest: '퀘스트', settings: '설정' };
 
   UI.go = function (name, arg) {
     Sound.unlock(); UI.closeAll(); UI.cur = name; UI.curArg = arg;
     if (name === 'title') { showScreen('title'); UI.renderTitle(); Sound.music('menu'); return; }
-    const R = { stages: rStages, dex: rDex, gacha: rGacha, manage: rManage, raid: rRaid, shop: rShop, settings: rSettings }[name]; if (!R) return;
+    const R = { stages: rStages, dex: rDex, gacha: rGacha, manage: rManage, raid: rRaid, quest: function () { return UI.rQuest(); }, shop: rShop, settings: rSettings }[name]; if (!R) return;
     const view = $('#view'), prev = $('.body', view), sc = prev && UI.lastScreen === name ? prev.scrollTop : 0;
     view.innerHTML = '<header class="bar"><button class="btn sm" data-act="back">뒤로</button><h2>' + TITLES[name] + '</h2><div class="res">' + UI.resHtml() + '</div></header><div class="body ' + name + '">' + R(arg) + '</div>';
     UI.lastScreen = name; Sprites.paintAll(view);
@@ -58,9 +58,9 @@
   UI.refresh = function () { if (UI.cur !== 'title' && UI.cur !== 'battle') UI.go(UI.cur, UI.curArg); };
 
   UI.renderTitle = function () {
-    const d = D(); const items = [['stages', '게임 시작'], ['dex', '포켓몬 도감'], ['gacha', '포켓몬 뽑기'], ['manage', '포켓몬 관리'], ['raid', '속성 레이드'], ['shop', '상점'], ['settings', '설정']];
+    const d = D(); const items = [['stages', '게임 시작'], ['dex', '포켓몬 도감'], ['gacha', '포켓몬 뽑기'], ['manage', '포켓몬 관리'], ['raid', '속성 레이드'], ['quest', '퀘스트'], ['shop', '상점'], ['settings', '설정']];
     $('#mainMenu').innerHTML = items.map(function (it) {
-      let badge = ''; if (it[0] === 'shop' && Game.canClaimDaily()) badge = '<em class="badge">!</em>'; if (it[0] === 'gacha' && d.tickets > 0) badge = '<em class="badge">' + d.tickets + '</em>';
+      let badge = ''; if (it[0] === 'shop' && Game.canClaimDaily()) badge = '<em class="badge">!</em>'; if (it[0] === 'quest' && Game.questClaimable() > 0) badge = '<em class="badge">' + Game.questClaimable() + '</em>'; if (it[0] === 'gacha' && d.tickets > 0) badge = '<em class="badge">' + d.tickets + '</em>';
       return '<button class="menu-item" data-act="go" data-to="' + it[0] + '"><i class="cur"></i>' + it[1] + badge + '</button>';
     }).join('');
     UI.musicName = 'menu';
