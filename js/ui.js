@@ -42,12 +42,12 @@
   /* ---------- 화면 전환 ---------- */
   function showScreen(name) { ['title', 'view', 'battle'].forEach(function (n) { const el = $('#' + n); if (el) el.classList.toggle('active', n === name); }); }
   UI.showScreen = showScreen;
-  const TITLES = { stages: '스테이지 선택', dex: '포켓몬 도감', gacha: '포켓몬 뽑기', manage: '포켓몬 관리', shop: '상점', raid: '속성 레이드', settings: '설정' };
+  const TITLES = { stages: '스테이지 선택', dex: '포켓몬 도감', gacha: '포켓몬 뽑기', manage: '포켓몬 관리', shop: '상점', raid: '속성 레이드', quest: '퀘스트', settings: '설정' };
 
   UI.go = function (name, arg) {
     Sound.unlock(); UI.closeAll(); UI.cur = name; UI.curArg = arg;
     if (name === 'title') { showScreen('title'); UI.renderTitle(); Sound.music('menu'); return; }
-    const R = { stages: rStages, dex: rDex, gacha: rGacha, manage: rManage, raid: rRaid, shop: rShop, settings: rSettings }[name]; if (!R) return;
+    const R = { stages: rStages, dex: rDex, gacha: rGacha, manage: rManage, raid: rRaid, quest: function () { return UI.rQuest(); }, shop: rShop, settings: rSettings }[name]; if (!R) return;
     const view = $('#view'), prev = $('.body', view), sc = prev && UI.lastScreen === name ? prev.scrollTop : 0;
     view.innerHTML = '<header class="bar"><button class="btn sm" data-act="back">뒤로</button><h2>' + TITLES[name] + '</h2><div class="res">' + UI.resHtml() + '</div></header><div class="body ' + name + '">' + R(arg) + '</div>';
     UI.lastScreen = name; Sprites.paintAll(view);
@@ -57,10 +57,25 @@
   };
   UI.refresh = function () { if (UI.cur !== 'title' && UI.cur !== 'battle') UI.go(UI.cur, UI.curArg); };
 
+  /* ---- 전체화면 ---- */
+  UI.isFullscreen = function () { return !!(doc.fullscreenElement || doc.webkitFullscreenElement); };
+  UI.toggleFullscreen = function () {
+    const el = doc.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen, ex = doc.exitFullscreen || doc.webkitExitFullscreen;
+    if (!req) { UI.toast('이 브라우저는 전체화면을 지원하지 않아요. (아이폰은 공유 → 홈 화면에 추가)', true); return; }
+    try {
+      if (UI.isFullscreen()) { if (ex) ex.call(doc); }
+      else {
+        const p = req.call(el, { navigationUI: 'hide' });
+        if (p && p.then) p.then(function () { try { if (screen.orientation && screen.orientation.lock && g.innerWidth > g.innerHeight) screen.orientation.lock('landscape').catch(function () { }); } catch (e) { } }).catch(function () { UI.toast('전체화면을 열 수 없어요.', true); });
+      }
+    } catch (e) { UI.toast('전체화면을 열 수 없어요.', true); }
+  };
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) { doc.addEventListener(ev, function () { if (UI.cur === 'title') UI.renderTitle(); else if (UI.cur === 'settings') UI.refresh(); }); });
   UI.renderTitle = function () {
-    const d = D(); const items = [['stages', '게임 시작'], ['dex', '포켓몬 도감'], ['gacha', '포켓몬 뽑기'], ['manage', '포켓몬 관리'], ['raid', '속성 레이드'], ['shop', '상점'], ['settings', '설정']];
+    const d = D(); const items = [['stages', '게임 시작'], ['dex', '포켓몬 도감'], ['gacha', '포켓몬 뽑기'], ['manage', '포켓몬 관리'], ['raid', '속성 레이드'], ['quest', '퀘스트'], ['shop', '상점'], ['settings', '설정'], ['fs', UI.isFullscreen() ? '전체화면 해제' : '전체화면']];
     $('#mainMenu').innerHTML = items.map(function (it) {
-      let badge = ''; if (it[0] === 'shop' && Game.canClaimDaily()) badge = '<em class="badge">!</em>'; if (it[0] === 'gacha' && d.tickets > 0) badge = '<em class="badge">' + d.tickets + '</em>';
+      let badge = ''; if (it[0] === 'shop' && Game.canClaimDaily()) badge = '<em class="badge">!</em>'; if (it[0] === 'quest' && Game.questClaimable() > 0) badge = '<em class="badge">' + Game.questClaimable() + '</em>'; if (it[0] === 'gacha' && d.tickets > 0) badge = '<em class="badge">' + d.tickets + '</em>';
+      if (it[0] === 'fs') return '<button class="menu-item" data-act="fs"><i class="cur"></i>' + it[1] + '</button>';
       return '<button class="menu-item" data-act="go" data-to="' + it[0] + '"><i class="cur"></i>' + it[1] + badge + '</button>';
     }).join('');
     UI.musicName = 'menu';
@@ -84,12 +99,19 @@
       return '<button class="bev ' + (e.claimed ? 'done' : e.ready ? 'ready' : '') + '" data-act="bclaim" data-k="' + e.key + '"><span>배지 ' + e.n + '개</span><em>' + rew + '</em><small>' + (e.claimed ? '받음' : e.ready ? '받기!' : Game.badgeCount(reg) + '/' + e.n) + '</small></button>';
     }).join('') + '<p class="mut">배지 8개를 모두 모으면 <b>' + (reg === 'johto' ? '조토 리그' : '포켓몬 리그') + '</b>가 열립니다.</p></div>';
   }
+  function rInfinite() {
+    const d = D(), I = PTD.INFINITE, best = d.inf.best, rows = [10, 20, 30, 50, 80].map(function (w) { const r = Game.infReward(w); return '<tr><td>WAVE ' + w + '</td><td>' + ico('gem') + r.gems + '</td><td>' + ico('candy') + r.candy + '</td></tr>'; }).join('');
+    return '<div class="win card stage inf" data-act="stage" data-id="900"><canvas class="prev" data-stage="900"></canvas><div class="s-info"><div class="s-no">ENDLESS</div><h3>' + esc(I.name) + '</h3>' +
+      '<p>쓰러질 때까지 끝없이 몰려옵니다. 10웨이브마다 보스가 나와요.</p><div class="s-row"><span>최고 기록 <b>WAVE ' + best + '</b></span><span>이상한사탕 보유 ' + ico('candy') + '<b>' + d.candy + '</b></span></div></div></div>' +
+      '<div class="win infrew"><b>도달 웨이브별 보상</b><table><tr><th></th><th>보석</th><th>이상한사탕</th></tr>' + rows + '</table><p class="mut">보석은 4웨이브마다 1개, 이상한사탕은 3웨이브마다 1개 + 10웨이브마다 1개 추가. 이상한사탕은 포켓몬 관리 화면에서 경험치(' + Game.CANDY_EXP + ')로 쓸 수 있어요.</p></div>';
+  }
   function rStages() {
     const d = D();
     const reg = curRegion();
     const tabs = Object.keys(PTD.REGIONS).map(function (r) { return '<button class="btn sm ' + (reg === r ? 'on' : '') + '" data-act="rtab" data-r="' + r + '">' + PTD.REGIONS[r].name + '</button>'; }).join('');
     const mode = UI.mode || 'story';
-    const mtabs = '<div class="rtabs mtabs"><button class="btn sm ' + (mode === 'story' ? 'on' : '') + '" data-act="mtab" data-m="story">스토리 (도로)</button><button class="btn sm ' + (mode === 'gym' ? 'on' : '') + '" data-act="mtab" data-m="gym">관장전</button></div>';
+    const mtabs = '<div class="rtabs mtabs"><button class="btn sm ' + (mode === 'story' ? 'on' : '') + '" data-act="mtab" data-m="story">스토리 (도로)</button><button class="btn sm ' + (mode === 'gym' ? 'on' : '') + '" data-act="mtab" data-m="gym">관장전</button><button class="btn sm ' + (mode === 'inf' ? 'on' : '') + '" data-act="mtab" data-m="inf">무한모드</button></div>';
+    if (mode === 'inf') return mtabs + rInfinite();
     const list = mode === 'story' ? PTD.ROUTES.filter(function (s) { return s.region === reg; }) : PTD.STAGES.filter(function (s) { return s.region === reg; });
     return mtabs + '<div class="rtabs">' + tabs + '</div>' + (mode === 'gym' ? badgeCase(reg) : '<div class="win storyhead"><b>스토리 모드</b><p class="mut">도로를 따라 마을로 향하세요. 도로를 클리어하면 그 마을의 <b>관장전</b>이 열립니다.</p></div>') + '<div class="stage-list">' + list.map(function (s) {
       const un = Game.isUnlocked(s.id), st = d.stages[s.id] || { stars: 0, cleared: false }, boss = PTD.ENEMIES[s.boss], has = !!d.badges[s.id];
@@ -114,6 +136,7 @@
   function teamModal(stageId) {
     const d = D(); UI.teamSel = d.team.filter(function (id) { return d.owned[id]; }).slice(); UI.teamStage = stageId;
     const st = PTD.stageById(stageId);
+    if (st.infinite) { UI.modal('<h3>' + esc(st.name) + '</h3><p class="mut">끝없이 이어지는 웨이브! 최고 기록 WAVE ' + d.inf.best + '. 도달한 웨이브만큼 보석과 이상한사탕을 받습니다. 출전 포켓몬을 고르세요.</p><div id="teamBox"></div>', 'wide'); renderTeamBox(); return; }
     if (st.route) { UI.modal('<h3>' + esc(st.name) + ' <small class="mut">→ ' + esc(st.gym) + '</small></h3><p class="mut">도로를 지키는 야생 포켓몬 ' + esc(st.ace) + '을(를) 쓰러뜨리면 ' + esc(st.gym) + '에 도착합니다. 출전 포켓몬을 고르세요.</p><div id="teamBox"></div>', 'wide'); renderTeamBox(); return; }
     UI.modal('<h3>' + esc(st.name) + ' - 관장 ' + esc(st.leader) + '</h3><p class="quote">"' + esc(st.quote) + '"</p><p class="mut">에이스 ' + esc(st.ace) + '을(를) 쓰러뜨리면 ' + esc(st.badge.name) + (st.league ? '(을)를 얻고 이야기가 마무리됩니다.' : '를 얻습니다.') + ' 최대 ' + C.MAX_TEAM + '마리까지 선택하세요. 전투 중 같은 포켓몬을 최대 ' + C.MAX_COPIES + '번 배치할 수 있습니다.</p><div class="btnrow rp"><button class="btn xs" data-act="replay" data-k="s' + stageId + 'pre" data-keep="1">스토리 보기</button>' + (Game.storySeen('s' + stageId + 'post') ? '<button class="btn xs" data-act="replay" data-k="s' + stageId + 'post" data-keep="1">클리어 스토리</button>' : '') + '</div><div id="teamBox"></div>', 'wide');
     renderTeamBox();
@@ -175,6 +198,7 @@
       '<div class="srow"><span>초당 피해(DPS)</span><b>' + cur.dps.toFixed(1) + '</b>' + (nx ? '<em class="up">▲ ' + nx.dps.toFixed(1) + '</em>' : '') + '</div>' +
       '<div class="srow"><span>배치 비용</span><b>' + ico('coin') + s.cost + '</b></div>' +
       '<div class="traits"><b>' + esc(s.role) + '</b><ul>' + (s.atkType === 'splash' ? '<li><b style="color:#d2691e">범위 공격 (반경 ' + s.radius + ')</b></li>' : '') + s.traits.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><p class="mut">' + esc(s.desc) + '</p></div>' +
+      (canLv ? '<div class="candybox"><div class="xpbar"><i style="width:' + Math.min(100, Math.round((e.exp || 0) / Game.expNeed(e.lv) * 100)) + '%"></i></div><div class="xplab">경험치 ' + (e.exp || 0) + ' / ' + Game.expNeed(e.lv) + ' · 이상한사탕 ' + ico('candy') + '<b>' + d.candy + '</b></div><div class="btnrow"><button class="btn xs ' + (d.candy ? '' : 'dim') + '" data-act="mcandy" data-n="1" data-id="' + id + '">사탕 1개 (+' + Game.CANDY_EXP + ')</button><button class="btn xs ' + (d.candy ? '' : 'dim') + '" data-act="mcandy" data-n="10" data-id="' + id + '">사탕 10개</button></div></div>' : '') +
       '<div class="dupebox">중복 포켓몬 조각 <b>' + e.dupes + '</b>개' + (e.star < C.MAX_STAR ? ' (각성에 ' + starNeed + '개 필요)' : ' (최대 각성)') + '</div>' +
       '<div class="btncol">' +
       (canLv ? '<button class="btn blue ' + (d.coins >= lvCost ? '' : 'dim') + '" data-act="mlevel" data-id="' + id + '">레벨업 ' + ico('coin') + fmt(lvCost) + '</button>' : '<button class="btn dim" data-act="mnone">' + (s.evolveTo ? '진화가 필요합니다' : '최대 레벨') + '</button>') +
@@ -327,6 +351,7 @@
     return '<div class="win setbox">' + tg('sound', '효과음') + tg('music', '배경음악') +
       '<div class="setrow"><span>볼륨</span><input type="range" min="0" max="100" value="' + Math.round(s.vol * 100) + '" data-act="svol"></div>' +
       '<div class="setrow"><span>이펙트 품질</span><button class="btn xs" data-act="sq">' + (s.quality ? '높음' : '낮음 (저사양)') + '</button></div>' + tg('dmgText', '피해량 숫자 표시') +
+      '<div class="setrow"><span>전체화면</span><button class="btn xs ' + (UI.isFullscreen() ? 'on' : '') + '" data-act="fs">' + (UI.isFullscreen() ? '해제' : '켜기') + '</button></div>' +
       '<div class="setrow"><span>기본 전투 배속</span><button class="btn xs" data-act="sspeed">x' + s.speed + '</button></div></div>' +
       '<div class="win setbox"><h3>저장 데이터</h3><p class="mut">데이터는 이 브라우저(LocalStorage)에 자동 저장됩니다. 기기를 바꿀 때는 내보내기/가져오기를 사용하세요.</p><div class="btnrow"><button class="btn" data-act="export">내보내기</button><button class="btn" data-act="import">가져오기</button><button class="btn red" data-act="reset">초기화</button></div></div>' +
       '<div class="win setbox mut"><b>조작법</b><br>PC: 마우스로 슬롯 선택 → 풀밭 클릭 배치 / 스페이스 일시정지 / 숫자키 1~6 슬롯 선택 / ESC 취소<br>모바일: 슬롯 터치 → 칸 터치로 배치, 포켓몬을 터치하면 강화·판매<br><br>통계: 전투 ' + D().stats.battles + '회 · 승리 ' + D().stats.wins + '회 · 처치 ' + fmt(D().stats.kills) + '마리<br>이 게임은 비공식 팬 게임이며 비영리 개인 프로젝트입니다.</div>';
@@ -341,6 +366,7 @@
   H.locked = function () { UI.toast('조건을 먼저 달성하세요. (이전 스테이지 클리어 / 리그는 배지 8개)', true); };
   H.stage = function (el) {
     const id = Number(el.dataset.id);
+    if (id === PTD.INF_ID) { teamModal(id); return; }
     const pk = PTD.REGIONS[PTD.stageById(id).region].prologue;
     PTD.Story.auto(pk, function () { PTD.Story.auto('s' + id + 'pre', function () { teamModal(id); }); });
   };
@@ -350,6 +376,7 @@
     const raid = PTD.raidById(Number(el.dataset.id)), left = Game.raidLeft();
     UI.confirm(raid.name + '에 도전할까요? ' + (left > 0 ? '(오늘 무료 입장 ' + left + '회 남음)' : '(무료 입장 소진 - 보석 ' + PTD.RAID_EXTRA_GEMS + ' 사용)'), function () { UI.startRaid(raid.id); }, { yes: '입장' });
   };
+  H.fs = function () { UI.toggleFullscreen(); };
   H.mtab = function (el) { UI.mode = el.dataset.m; UI.refresh(); };
   H.rtab = function (el) { UI.region = el.dataset.r; UI.refresh(); };
   H.replay = function (el) { const keep = el.dataset.keep; if (keep) UI.closeModal(); PTD.Story.play(el.dataset.k, function () { if (keep) teamModal(UI.teamStage); }); };
@@ -367,6 +394,7 @@
   H.msel = function (el) { UI.mng.sel = el.dataset.id; UI.refresh(); };
   H.msort = function (el) { UI.mng.sort = el.dataset.s; UI.refresh(); };
   H.mnone = function () { };
+  H.mcandy = function (el) { const r = Game.useCandy(el.dataset.id, Number(el.dataset.n)); if (!r.ok) { UI.toast(r.reason, true); return; } Sound.play('levelup'); UI.toast('이상한사탕 ' + r.used + '개 사용' + (r.to > r.from ? ' · Lv.' + r.from + ' → ' + r.to : '')); UI.refresh(); };
   H.mlevel = function (el) { const r = Game.levelUp(el.dataset.id); if (!r.ok) { UI.toast(r.reason, true); return; } Sound.play('levelup'); UI.refresh(); };
   H.mstar = function (el) { const r = Game.starUp(el.dataset.id); if (!r.ok) { UI.toast(r.reason, true); return; } Sound.play('upgrade'); UI.toast('각성 성공! ★' + r.star); UI.refresh(); };
   H.mevolve = function (el) { const id = el.dataset.id, r = Game.evolve(id, el.dataset.to); if (!r.ok) { UI.toast(r.reason, true); return; } UI.mng.sel = r.to; UI.refresh(); UI.evolveAnim(id, r.to); if (r.merged) UI.toast('이미 가진 ' + SP[r.to].name + '와 합쳐져 조각 +1!'); };
