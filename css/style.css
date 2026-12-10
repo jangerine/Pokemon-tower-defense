@@ -257,3 +257,5 @@ textarea { width: 100%; font: 11px/1.3 monospace; border: 3px solid var(--ink); 
 .xpbar { height: 8px; background: #d8d0c0; border: 2px solid #000; margin: 6px 0 2px; } .xpbar i { display: block; height: 100%; background: #b070e8; }
 .xplab { font-size: 11px; } .candybox { margin: 6px 0; } .infrew { padding: 8px 10px; margin: 6px 0; } .infrew table { width: 100%; font-size: 12px; text-align: center; margin: 4px 0; } .infrew p { font-size: 11px; margin: 2px 0 0; }
 .stage.inf { border-left: 6px solid #b070e8; }
+.quests { padding: 8px 10px; margin-bottom: 8px; } .quests h3 { margin: 0 0 6px; } .qrow { padding: 6px 0; border-top: 2px dashed rgba(0,0,0,.18); } .qrow.got { opacity: .55; }
+.qdesc { font-size: 13px; margin-bottom: 2px; } .qfoot { display: flex; align-items: center; gap: 8px; font-size: 12px; } .qrew { flex: 1; } .qrow.bonus { background: rgba(240,180,41,.15); padding: 6px; }
