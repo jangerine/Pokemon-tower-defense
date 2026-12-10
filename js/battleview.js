@@ -80,8 +80,8 @@
   /* ---------- HUD ---------- */
   function updateHud() {
     const b = B.b; setHud('hudLives', b.lives + '/' + b.maxLives); setHud('hudCoins', fmt(Math.floor(b.coins)));
-    setHud('hudWave', 'WAVE ' + Math.max(1, b.wave) + '/' + b.totalWaves);
-    const bar = $('#hudWaveBar'), pct = Math.round(b.wave / b.totalWaves * 100) + '%'; if (B.hud.bar !== pct) { B.hud.bar = pct; bar.style.width = pct; }
+    setHud('hudWave', 'WAVE ' + Math.max(1, b.wave) + (b.stage.infinite ? '' : '/' + b.totalWaves));
+    const bar = $('#hudWaveBar'), pct = (b.stage.infinite ? (b.wave % 10) * 10 : Math.round(b.wave / b.totalWaves * 100)) + '%'; if (B.hud.bar !== pct) { B.hud.bar = pct; bar.style.width = pct; }
     const bw = $('#btnWave'); let txt, dim = false, hide = false;
     if (b.state === 'won' || b.state === 'lost') hide = true;
     else if (b.state === 'prep') txt = '전투 시작';
@@ -135,7 +135,7 @@
         case 'shot': Sound.play('shot'); break; case 'hit': Sound.play('hit'); break; case 'kill': Sound.play(e.boss ? 'win' : 'kill'); break;
         case 'place': Sound.play('place'); break; case 'upgrade': Sound.play('upgrade'); break; case 'sell': Sound.play('sell'); break; case 'coin': Sound.play('coin'); break; case 'special': Sound.play('special'); break;
         case 'leak': Sound.play('leak'); { const w = $('#stageWrap'); w.classList.add('hurt'); setTimeout(function () { w.classList.remove('hurt'); }, 220); } break;
-        case 'wave': Sound.play('wave'); banner(e.boss ? 'FINAL WAVE ' + e.w : 'WAVE ' + e.w, e.boss ? 'boss' : ''); break;
+        case 'wave': Sound.play('wave'); banner(e.boss ? (B.b.stage.infinite ? 'BOSS WAVE ' : 'FINAL WAVE ') + e.w : 'WAVE ' + e.w, e.boss ? 'boss' : ''); break;
         case 'boss': Sound.play('boss'); { const st = B.b.stage; banner(st.raid ? '레이드 보스 ' + e.name + ' 등장!' : st.league ? '최후의 상대 ' + e.name + ' 등장!' : '관장 ' + st.leader + '의 ' + e.name + ' 등장!', 'boss'); } break;
         case 'lives': UI.toast('든든한 몸! 생명력 +' + e.n); break;
         case 'waveClear': UI.toast('웨이브 통과! +' + e.bonus + ' 코인'); break;
@@ -159,11 +159,18 @@
     const b = B.b; if (!b || B.finalized) return; B.finalized = true; UI.closeAll();
     const st = b.stage;
     if (st.raid) { showRaidResult(st, b); return; }
+    if (st.infinite) { showInfResult(b); return; }
     const r = Game.finishBattle(st, b), next = PTD.nextOf(B.stageId);
     const rew = [ico('coin') + ' 코인 +' + fmt(r.coins)]; if (r.tickets) rew.push(ico('ticket') + ' 뽑기권 +' + r.tickets); if (r.gems) rew.push(ico('gem') + ' 보석 +' + r.gems);
     UI.modal('<h2 class="res-title ' + (r.won ? 'win' : 'lose') + '">' + (r.won ? 'STAGE CLEAR!' : '패배...') + '</h2>' + (r.won ? '<div class="stars c">' + stars(r.stars) + '</div>' : '<p class="mut">WAVE ' + b.wave + '/' + b.totalWaves + '에서 쓰러졌다</p>') +
       (r.badge ? '<div class="badgeget">' + spr('badge' + r.badge.n, 64) + '<b>' + esc(r.badge.name) + ' 획득!</b></div>' : '') + '<div class="rewbox">' + rew.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div><p class="mut">처치 ' + b.stats.kills + '마리 · 보스 처치 ' + b.stats.bossKills + (r.won ? ' · 남은 생명력 ' + b.lives + '/' + b.maxLives : '') + (r.first ? '<br><b>첫 클리어 보너스 포함!</b>' : '') + '</p>' +
       '<div class="btncol">' + (r.won && next ? '<button class="btn red" data-act="bnext">다음 스테이지</button>' : '') + '<button class="btn" data-act="bretry">다시 도전</button><button class="btn" data-act="bexit">스테이지 선택</button></div>', 'small center');
+  }
+  function showInfResult(b) {
+    const r = Game.finishInfinite(b);
+    UI.modal('<h2 class="res-title ' + (r.record ? 'win' : 'lose') + '">' + (r.record ? '신기록!' : '게임 종료') + '</h2><p><b>WAVE ' + r.wave + '</b> 도달 <span class="mut">(최고 ' + r.best + ')</span></p>' +
+      '<div class="rewbox"><div>' + ico('gem') + ' 보석 +' + r.gems + '</div><div>' + ico('candy') + ' 이상한사탕 +' + r.candy + '</div></div><p class="mut">처치 ' + b.stats.kills + '마리 · 이상한사탕은 포켓몬 관리에서 경험치로 쓸 수 있어요</p>' +
+      '<div class="btncol"><button class="btn red" data-act="bretry">다시 도전</button><button class="btn" data-act="bexit">스테이지 선택</button></div>', 'small center');
   }
   function showRaidResult(st, b) {
     const r = Game.finishRaid(st, b), T = PTD.TYPES[st.type];
@@ -182,7 +189,7 @@
     const b = B.b; if (!b || B.ended) return;
     if (B.paused) { B.paused = false; UI.closeModal(); B.last = performance.now(); return; }
     B.paused = true;
-    UI.modal('<h2>일시정지</h2><div class="btncol"><button class="btn red" data-act="bresume">계속하기</button><button class="btn" data-act="brestart">다시 시작</button><button class="btn" data-act="bquit">포기하고 나가기</button></div>', 'small center');
+    UI.modal('<h2>일시정지</h2><div class="btncol"><button class="btn red" data-act="bresume">계속하기</button><button class="btn" data-act="brestart">다시 시작</button><button class="btn" data-act="fs">전체화면</button><button class="btn" data-act="bquit">포기하고 나가기</button></div>', 'small center');
   }
 
   H.bup = function () { const t = B.view.selTower, b = B.b; if (!t || !b) return; const r = b.upgrade(t); if (!r.ok) UI.toast(r.reason, true); };
@@ -199,7 +206,7 @@
   H.brestart = function () { UI.confirm('현재 전투를 처음부터 다시 시작할까요?', function () { UI.startBattle(B.stageId); }, { yes: '다시 시작' }); };
   H.bquit = function () {
     UI.confirm('전투를 포기하고 나갈까요? 지금까지 번 코인의 일부만 받습니다.', function () {
-      const b = B.b; if (b && !B.finalized) { B.finalized = true; const r = b.stage.raid ? Game.finishRaid(b.stage, b) : Game.finishBattle(b.stage, b); if (r.coins) UI.toast('코인 +' + fmt(r.coins)); }
+      const b = B.b; if (b && !B.finalized) { B.finalized = true; const r = b.stage.raid ? Game.finishRaid(b.stage, b) : b.stage.infinite ? Game.finishInfinite(b) : Game.finishBattle(b.stage, b); if (r.coins) UI.toast('코인 +' + fmt(r.coins)); else if (r.candy != null) UI.toast('WAVE ' + r.wave + ' · 보석 +' + r.gems + ' · 사탕 +' + r.candy); }
       B.paused = false; UI.leaveBattle(b.stage.raid ? 'raid' : 'stages');
     }, { yes: '나가기' });
   };
