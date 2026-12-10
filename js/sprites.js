@@ -362,13 +362,14 @@
     ball: ['..aaaa..', '.abbbba.', 'abbbbbba', 'aaaddaaa', 'acccddca', 'acccccca', '.acccca.', '..aaaa..'],
     star: ['...aa...', '...aa...', 'aabbbbaa', '.abbbba.', '..abba..', '.abbbba.', '.aba.aba', '........'],
     lock: ['..aaaa..', '.a....a.', '.a....a.', 'aaaaaaaa', 'abbbbbba', 'abbaabba', 'abbaabba', 'aaaaaaaa'],
+    candy: ['..aaaa..', '.abbbba.', 'abcbbbba', 'abbbbbba', 'abbbbdba', 'abbbbbba', '.abbbba.', '..aaaa..'],
     check: ['........', '......aa', '.....aba', 'a...aba.', 'aa.aba..', '.abba...', '..aa....', '........']
   };
   const ICOL = {
     coin: { a: '#8a5a10', b: '#f8c828', c: '#fff0a0' }, ticket: { a: '#7a2a18', b: '#f06840', c: '#ffe0c0' },
     gem: { a: '#1a5a8a', b: '#40b8f0', c: '#c8f0ff' }, heart: { a: '#7a1830', b: '#f04870' },
     ball: { a: '#2a2438', b: '#e84040', c: '#f8f8f8', d: '#2a2438' }, star: { a: '#8a6a10', b: '#f8d838' },
-    lock: { a: '#2a2438', b: '#8c8c94' }, check: { a: '#2a6a2a', b: '#58d058' }
+    lock: { a: '#2a2438', b: '#8c8c94' }, candy: { a: '#5a2a8a', b: '#b070e8', c: '#f0d8ff', d: '#8a48c8' }, check: { a: '#2a6a2a', b: '#58d058' }
   };
   Sprites.icon = function (name) {
     const rows = ICONS[name], cols = ICOL[name]; if (!rows) return '';
@@ -382,4 +383,3 @@
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   };
 })(typeof window !== 'undefined' ? window : globalThis);
-0
