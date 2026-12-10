@@ -318,7 +318,7 @@
       const rs = PTD.RAIDS.filter(function (r) { return r.type === type; }), t = PTD.TYPES[type], bid = PTD.ENEMIES[rs[0].boss].sprite;
       const btns = rs.map(function (r) {
         const T = PTD.RAID_TIERS[r.tier], un = Game.raidUnlocked(r);
-        return '<button class="btn sm ' + (un ? '' : 'dim') + '" data-act="' + (un ? 'raidgo' : 'raidlock') + '" data-id="' + r.id + '">' + T.name + '<br><small>' + (un ? '결정 +' + T.mat : '스테이지 ' + T.req + ' 클리어') + '</small></button>';
+        return '<button class="btn sm ' + (un ? '' : 'dim') + '" data-act="' + (un ? 'raidgo' : 'raidlock') + '" data-id="' + r.id + '">' + T.name + '<br><small>' + (un ? '결정 +' + T.mat : (PTD.routeById(PTD.ROUTE_BASE + T.req) ? PTD.routeById(PTD.ROUTE_BASE + T.req).name : '스테이지 ' + T.req) + ' 클리어') + '</small></button>';
       }).join('');
       return '<div class="win raidrow">' + spr(bid, 48) + '<div class="rr-i"><b>' + tchip(type) + ' ' + esc(rs[0].ace) + '</b><span class="mut">보유 ' + t.n + ' 결정 ' + Game.matCount(type) + '</span></div><div class="rr-b">' + btns + '</div></div>';
     }).join('');
@@ -373,7 +373,7 @@
     PTD.Story.auto(pk, function () { PTD.Story.auto('s' + id + 'pre', function () { teamModal(id); }); });
   };
   H.pool = poolModal;
-  H.raidlock = function () { UI.toast('이전 스테이지를 더 클리어해야 열립니다.', true); };
+  H.raidlock = function (el) { const r = PTD.raidById(Number(el.dataset.id)), g = r && PTD.STAGES[r.requireStage - 1], rt = r && PTD.routeById(PTD.ROUTE_BASE + r.requireStage); UI.toast('열려면 ' + (rt ? rt.name + '(스토리) 또는 ' : '') + (g ? g.name : '') + ' 클리어가 필요해요.', true); };
   H.raidgo = function (el) {
     const raid = PTD.raidById(Number(el.dataset.id)), left = Game.raidLeft();
     UI.confirm(raid.name + '에 도전할까요? ' + (left > 0 ? '(오늘 무료 입장 ' + left + '회 남음)' : '(무료 입장 소진 - 보석 ' + PTD.RAID_EXTRA_GEMS + ' 사용)'), function () { UI.startRaid(raid.id); }, { yes: '입장' });
