@@ -371,19 +371,39 @@
     ball: ['..aaaa..', '.abbbba.', 'abbbbbba', 'aaaddaaa', 'acccddca', 'acccccca', '.acccca.', '..aaaa..'],
     star: ['...aa...', '...aa...', 'aabbbbaa', '.abbbba.', '..abba..', '.abbbba.', '.aba.aba', '........'],
     lock: ['..aaaa..', '.a....a.', '.a....a.', 'aaaaaaaa', 'abbbbbba', 'abbaabba', 'abbaabba', 'aaaaaaaa'],
-    candy: ['..aaaa..', '.abbbba.', 'abcbbbba', 'abbbbbba', 'abbbbdba', 'abbbbbba', '.abbbba.', '..aaaa..'],
     check: ['........', '......aa', '.....aba', 'a...aba.', 'aa.aba..', '.abba...', '..aa....', '........']
   };
+  /* 이상한사탕: 16x16, 대각선으로 놓인 파란 포장 사탕 (코드로 생성) */
+  ICONS.candy = (function () {
+    const n = 16, g = []; for (let y = 0; y < n; y++) g.push(new Array(n).fill('.'));
+    const K = Math.SQRT1_2;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const dx = x + 0.5 - 8, dy = y + 0.5 - 8, u = (dx - dy) * K, v = (dx + dy) * K; // u: 사탕 축(왼아래→오른위), v: 축에 수직
+      const au = Math.abs(u), av = Math.abs(v); let c = '.';
+      if ((u / 4.3) * (u / 4.3) + (v / 3.7) * (v / 3.7) <= 1) { // 몸통
+        c = 'b'; if (v > 1.4 || u > 2.6) c = 'd'; if (v < -1.6 && u < 1.2) c = 'c'; if (u < -0.6 && u > -2.2 && v < -2.0 && v > -3.0) c = 'e';
+        if (au < 0.5) c = (v < 0) ? 'c' : c; // 포장 이음선 느낌
+      } else if (au > 3.6 && au <= 7.9 && av <= 1.0 + (au - 3.6) * 0.85 && !(au > 6.9 && av < 0.9)) { // 양쪽 매듭 (바깥으로 갈수록 넓어짐)
+        c = (Math.floor(au * 1.4 + (v < 0 ? 0 : 1)) % 2) ? 'd' : 'b'; if (v < -0.4 && au < 6.4) c = 'c'; if (au > 6.8) c = 'f';
+      }
+      g[y][x] = c;
+    }
+    const o = g.map(function (r) { return r.slice(); });
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (g[y][x] === '.') {
+      if ((x > 0 && g[y][x - 1] !== '.') || (x < n - 1 && g[y][x + 1] !== '.') || (y > 0 && g[y - 1][x] !== '.') || (y < n - 1 && g[y + 1][x] !== '.')) o[y][x] = 'a';
+    }
+    return o.map(function (r) { return r.join(''); });
+  })();
   const ICOL = {
     coin: { a: '#8a5a10', b: '#f8c828', c: '#fff0a0' }, ticket: { a: '#7a2a18', b: '#f06840', c: '#ffe0c0' },
     gem: { a: '#1a5a8a', b: '#40b8f0', c: '#c8f0ff' }, heart: { a: '#7a1830', b: '#f04870' },
     ball: { a: '#2a2438', b: '#e84040', c: '#f8f8f8', d: '#2a2438' }, star: { a: '#8a6a10', b: '#f8d838' },
-    lock: { a: '#2a2438', b: '#8c8c94' }, candy: { a: '#5a2a8a', b: '#b070e8', c: '#f0d8ff', d: '#8a48c8' }, check: { a: '#2a6a2a', b: '#58d058' }
+    lock: { a: '#2a2438', b: '#8c8c94' }, candy: { a: '#1c2050', b: '#6c8ae6', c: '#a9c6ff', d: '#4562c4', e: '#e6f2ff', f: '#2f3f9c' }, check: { a: '#2a6a2a', b: '#58d058' }
   };
   Sprites.icon = function (name) {
     const rows = ICONS[name], cols = ICOL[name]; if (!rows) return '';
-    const c = document.createElement('canvas'); c.width = 8; c.height = 8; const x = c.getContext('2d');
-    for (let y = 0; y < 8; y++) for (let i = 0; i < 8; i++) { const ch = rows[y].charAt(i); if (ch !== '.' && cols[ch]) { x.fillStyle = cols[ch]; x.fillRect(i, y, 1, 1); } }
+    const m = rows.length, c = document.createElement('canvas'); c.width = m; c.height = m; const x = c.getContext('2d');
+    for (let y = 0; y < m; y++) for (let i = 0; i < m; i++) { const ch = rows[y].charAt(i); if (ch !== '.' && cols[ch]) { x.fillStyle = cols[ch]; x.fillRect(i, y, 1, 1); } }
     return c.toDataURL();
   };
   Sprites.initIcons = function () {
