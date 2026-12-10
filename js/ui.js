@@ -57,10 +57,26 @@
   };
   UI.refresh = function () { if (UI.cur !== 'title' && UI.cur !== 'battle') UI.go(UI.cur, UI.curArg); };
 
+  /* ---- 전체화면 ---- */
+  UI.isFullscreen = function () { return !!(doc.fullscreenElement || doc.webkitFullscreenElement); };
+  UI.toggleFullscreen = function () {
+    const el = doc.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen, ex = doc.exitFullscreen || doc.webkitExitFullscreen;
+    if (!req) { UI.toast('이 브라우저는 전체화면을 지원하지 않아요. (아이폰은 공유 → 홈 화면에 추가)', true); return; }
+    try {
+      if (UI.isFullscreen()) { if (ex) ex.call(doc); }
+      else {
+        const p = req.call(el, { navigationUI: 'hide' });
+        if (p && p.then) p.then(function () { try { if (screen.orientation && screen.orientation.lock && g.innerWidth > g.innerHeight) screen.orientation.lock('landscape').catch(function () { }); } catch (e) { } }).catch(function () { UI.toast('전체화면을 열 수 없어요.', true); });
+      }
+    } catch (e) { UI.toast('전체화면을 열 수 없어요.', true); }
+  };
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) { doc.addEventListener(ev, function () { if (UI.cur === 'title') UI.renderTitle(); else if (UI.cur === 'settings') UI.refresh(); }); });
   UI.renderTitle = function () {
-    const d = D(); const items = [['stages', '게임 시작'], ['dex', '포켓몬 도감'], ['gacha', '포켓몬 뽑기'], ['manage', '포켓몬 관리'], ['raid', '속성 레이드'], ['quest', '퀘스트'], ['shop', '상점'], ['settings', '설정']];
+    const d = D(); const items = [['stages', '게임 시작'], ['dex', '포켓몬 도감'], ['gacha', '포켓몬 뽑기'], ['manage', '포켓몬 관리'], ['raid', '속성 레이드'], ['quest', '퀘스트'], ['shop', '상점'], ['settings', '설정'], ['fs', UI.isFullscreen() ? '전체화면 해제' : '전체화면']];
+    const chip = $('#acctChip'); if (chip && PTD.Accounts) chip.innerHTML = PTD.Accounts.chip() + '<button class="btn xs" data-act="alogout">계정 전환</button>';
     $('#mainMenu').innerHTML = items.map(function (it) {
       let badge = ''; if (it[0] === 'shop' && Game.canClaimDaily()) badge = '<em class="badge">!</em>'; if (it[0] === 'quest' && Game.questClaimable() > 0) badge = '<em class="badge">' + Game.questClaimable() + '</em>'; if (it[0] === 'gacha' && d.tickets > 0) badge = '<em class="badge">' + d.tickets + '</em>';
+      if (it[0] === 'fs') return '<button class="menu-item" data-act="fs"><i class="cur"></i>' + it[1] + '</button>';
       return '<button class="menu-item" data-act="go" data-to="' + it[0] + '"><i class="cur"></i>' + it[1] + badge + '</button>';
     }).join('');
     UI.musicName = 'menu';
@@ -333,9 +349,11 @@
   /* ---------- 설정 ---------- */
   function rSettings() {
     const s = D().settings, tg = function (k, label) { return '<div class="setrow"><span>' + label + '</span><button class="btn xs ' + (s[k] ? 'on' : '') + '" data-act="sset" data-k="' + k + '">' + (s[k] ? 'ON' : 'OFF') + '</button></div>'; };
-    return '<div class="win setbox">' + tg('sound', '효과음') + tg('music', '배경음악') +
+    const acct = PTD.Accounts ? '<div class="win setbox"><h3>계정</h3><div class="setrow"><span>현재 계정</span><b>' + esc(PTD.Accounts.name()) + '</b></div><div class="btnrow"><button class="btn xs" data-act="alogout">로그아웃 / 계정 전환</button><button class="btn xs" data-act="apw">비밀번호</button><button class="btn xs red" data-act="adel">계정 삭제</button></div><p class="mut">계정은 이 기기(브라우저)에만 저장돼요. 다른 기기로 옮기려면 아래 내보내기/가져오기를 사용하세요.</p></div>' : '';
+    return acct + '<div class="win setbox">' + tg('sound', '효과음') + tg('music', '배경음악') +
       '<div class="setrow"><span>볼륨</span><input type="range" min="0" max="100" value="' + Math.round(s.vol * 100) + '" data-act="svol"></div>' +
       '<div class="setrow"><span>이펙트 품질</span><button class="btn xs" data-act="sq">' + (s.quality ? '높음' : '낮음 (저사양)') + '</button></div>' + tg('dmgText', '피해량 숫자 표시') +
+      '<div class="setrow"><span>전체화면</span><button class="btn xs ' + (UI.isFullscreen() ? 'on' : '') + '" data-act="fs">' + (UI.isFullscreen() ? '해제' : '켜기') + '</button></div>' +
       '<div class="setrow"><span>기본 전투 배속</span><button class="btn xs" data-act="sspeed">x' + s.speed + '</button></div></div>' +
       '<div class="win setbox"><h3>저장 데이터</h3><p class="mut">데이터는 이 브라우저(LocalStorage)에 자동 저장됩니다. 기기를 바꿀 때는 내보내기/가져오기를 사용하세요.</p><div class="btnrow"><button class="btn" data-act="export">내보내기</button><button class="btn" data-act="import">가져오기</button><button class="btn red" data-act="reset">초기화</button></div></div>' +
       '<div class="win setbox mut"><b>조작법</b><br>PC: 마우스로 슬롯 선택 → 풀밭 클릭 배치 / 스페이스 일시정지 / 숫자키 1~6 슬롯 선택 / ESC 취소<br>모바일: 슬롯 터치 → 칸 터치로 배치, 포켓몬을 터치하면 강화·판매<br><br>통계: 전투 ' + D().stats.battles + '회 · 승리 ' + D().stats.wins + '회 · 처치 ' + fmt(D().stats.kills) + '마리<br>이 게임은 비공식 팬 게임이며 비영리 개인 프로젝트입니다.</div>';
@@ -360,6 +378,7 @@
     const raid = PTD.raidById(Number(el.dataset.id)), left = Game.raidLeft();
     UI.confirm(raid.name + '에 도전할까요? ' + (left > 0 ? '(오늘 무료 입장 ' + left + '회 남음)' : '(무료 입장 소진 - 보석 ' + PTD.RAID_EXTRA_GEMS + ' 사용)'), function () { UI.startRaid(raid.id); }, { yes: '입장' });
   };
+  H.fs = function () { UI.toggleFullscreen(); };
   H.mtab = function (el) { UI.mode = el.dataset.m; UI.refresh(); };
   H.rtab = function (el) { UI.region = el.dataset.r; UI.refresh(); };
   H.replay = function (el) { const keep = el.dataset.keep; if (keep) UI.closeModal(); PTD.Story.play(el.dataset.k, function () { if (keep) teamModal(UI.teamStage); }); };
