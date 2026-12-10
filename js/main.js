@@ -6,7 +6,8 @@
   const PTD = g.PTD;
   let errCount = 0;
 
-  function boot() {
+  function boot() { if (PTD.Accounts) PTD.Accounts.ready(start); else start(); }
+  function start() {
     try {
       PTD.Save.load();
       PTD.Sprites.initIcons();
