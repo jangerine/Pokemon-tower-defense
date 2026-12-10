@@ -242,10 +242,10 @@
     /* ---------- 속성 레이드 ---------- */
     raidLeft: function () { const r = S().raid, t = Game.today(); if (r.day !== t) { r.day = t; r.used = 0; } return Math.max(0, PTD.RAID_DAILY - r.used); },
     matCount: function (type) { return S().mats[type] || 0; },
-    raidUnlocked: function (raid) { return Game.isCleared(raid.requireStage); },
+    raidUnlocked: function (raid) { return Game.isCleared(raid.requireStage) || Game.isCleared(PTD.ROUTE_BASE + raid.requireStage); }, // 해당 마을의 관장전 또는 도로 중 하나만 깨도 열림
     /** 입장 처리: 무료 횟수가 없으면 보석 사용 */
     enterRaid: function (raid) {
-      if (!Game.raidUnlocked(raid)) return { ok: false, reason: '스테이지 ' + raid.requireStage + ' 클리어가 필요합니다.' };
+      if (!Game.raidUnlocked(raid)) return { ok: false, reason: '열려면 ' + (PTD.routeById(PTD.ROUTE_BASE + raid.requireStage) || { name: '스테이지 ' + raid.requireStage }).name + '(스토리) 또는 ' + ((PTD.STAGES[raid.requireStage - 1] || {}).name || '') + ' 클리어가 필요합니다.' };
       const d = S(); let paid = 0;
       if (Game.raidLeft() > 0) d.raid.used++;
       else { if (d.gems < PTD.RAID_EXTRA_GEMS) return { ok: false, reason: '오늘의 무료 입장을 모두 썼습니다. (추가 입장: 보석 ' + PTD.RAID_EXTRA_GEMS + ')' }; d.gems -= PTD.RAID_EXTRA_GEMS; paid = PTD.RAID_EXTRA_GEMS; }
