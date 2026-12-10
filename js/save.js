@@ -10,7 +10,7 @@
 
   function defaults() {
     return {
-      v: 1, coins: 300, tickets: 5, gems: 30,
+      v: 1, coins: 300, tickets: 5, gems: 30, candy: 0, inf: { best: 0 },
       owned: {
         charmander: { lv: 1, dupes: 0, star: 0 },
         squirtle: { lv: 1, dupes: 0, star: 0 },
@@ -33,12 +33,13 @@
     if (!raw || typeof raw !== 'object') return d;
     const out = defaults();
     out.coins = Math.floor(num(raw.coins, d.coins)); out.tickets = Math.floor(num(raw.tickets, d.tickets)); out.gems = Math.floor(num(raw.gems, d.gems));
+    out.candy = Math.floor(num(raw.candy, 0)); out.inf = { best: Math.floor(num(raw.inf && raw.inf.best, 0, 0, 100000)) };
     out.owned = {};
     if (raw.owned && typeof raw.owned === 'object') {
       Object.keys(raw.owned).forEach(function (id) {
         const sp = PTD.SPECIES[id]; const o = raw.owned[id]; if (!sp || !o) return;
         const maxLv = sp.evolveTo ? sp.evolveLv : C.MAX_LV;
-        out.owned[id] = { lv: Math.floor(num(o.lv, 1, sp.lvBase, maxLv)), dupes: Math.floor(num(o.dupes, 0)), star: Math.floor(num(o.star, 0, 0, C.MAX_STAR)) };
+        out.owned[id] = { lv: Math.floor(num(o.lv, 1, sp.lvBase, maxLv)), dupes: Math.floor(num(o.dupes, 0)), star: Math.floor(num(o.star, 0, 0, C.MAX_STAR)), exp: Math.floor(num(o.exp, 0, 0, 1e6)) };
       });
     }
     if (!Object.keys(out.owned).length) out.owned = d.owned;
