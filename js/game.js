@@ -36,6 +36,29 @@
       const cost = Game.levelCost(id, e.lv); if (S().coins < cost) return { ok: false, reason: '코인이 부족합니다.' };
       S().coins -= cost; e.lv++; PTD.Save.commit(); return { ok: true, lv: e.lv, cost: cost };
     },
+    /** 이상한사탕: 경험치 */
+    CANDY_EXP: 150,
+    expNeed: function (lv) { return 60 + 20 * lv; },
+    useCandy: function (id, n) {
+      const d = S(), e = d.owned[id]; if (!e) return { ok: false, reason: '보유하지 않은 포켓몬입니다.' };
+      if (e.lv >= Game.maxLevel(id)) return { ok: false, reason: SP[id].evolveTo ? '진화가 필요합니다.' : '최대 레벨입니다.' };
+      n = Math.min(n, d.candy); if (n <= 0) return { ok: false, reason: '이상한사탕이 없습니다.' };
+      const from = e.lv, cap = Game.maxLevel(id); let used = 0;
+      for (let i = 0; i < n && e.lv < cap; i++) {
+        used++; e.exp = (e.exp || 0) + Game.CANDY_EXP;
+        while (e.lv < cap && e.exp >= Game.expNeed(e.lv)) { e.exp -= Game.expNeed(e.lv); e.lv++; }
+        if (e.lv >= cap) { e.exp = 0; break; }
+      }
+      d.candy -= used; PTD.Save.commit(true); return { ok: true, used: used, from: from, to: e.lv };
+    },
+    /** 무한모드 결과: 도달 웨이브에 따라 보석·이상한사탕 */
+    infReward: function (w) { return { gems: Math.floor(w / 4), candy: Math.floor(w / 3) + Math.floor(w / 10) }; },
+    finishInfinite: function (b) {
+      const d = S(), w = Math.max(0, b.wave - 1), r = Game.infReward(w), prevBest = d.inf.best;
+      if (w > prevBest) d.inf.best = w;
+      d.gems += r.gems; d.candy += r.candy; d.stats.battles++; d.stats.kills += b.stats.kills; PTD.Save.commit(true);
+      return { wave: w, gems: r.gems, candy: r.candy, best: d.inf.best, record: w > prevBest };
+    },
     starUp: function (id) {
       const e = S().owned[id]; if (!e) return { ok: false, reason: '보유하지 않은 포켓몬입니다.' };
       if (e.star >= C.MAX_STAR) return { ok: false, reason: '이미 최대 각성입니다.' };
@@ -88,7 +111,7 @@
         ids.sort(function (a, b) { return Game.power(b) - Game.power(a); });
         Game._gr = {}; const n = ids.length;
         ids.forEach(function (i, k) { Game._gr[i] = k < n * 0.2 ? 2 : k < n * 0.5 ? 1 : 0; });
-        ids.forEach(function (i) { if (SP[i].rarity >= 3) Game._gr[i] = 2; }); // 전설은 항상 상급
+        ids.forEach(function (i) { if ((SP[i].baseRarity != null ? SP[i].baseRarity : SP[i].rarity) >= 3) Game._gr[i] = 2; }); // 전설은 항상 상급
       }
       return Game._gr[id];
     },
@@ -186,6 +209,7 @@
     },
     isUnlocked: function (stageId) {
       const st = PTD.stageById(stageId); if (!st) return false;
+      if (st.infinite) return true;
       const done = function (id) { return !!(S().stages[id] && S().stages[id].cleared); };
       if (st.route) { // 스토리: 도로는 앞 도로를 깨면 열림 (조토 첫 도로는 관동 리그 클리어 필요)
         const i = PTD.ROUTES.indexOf(st); if (i === 0 || done(st.id)) return true;
@@ -259,4 +283,23 @@
       return { won: won, coins: coins, tickets: tickets, gems: gems, stars: stars, first: first && won, newStars: newStars, badge: badge };
     }
   };
+
+  /* ---- 초기 정리 ----
+     1) 모든 포켓몬은 Lv.1 에서 시작: 기준 레벨(lvBase)을 1로 맞추고 성장 속도를 보정해 Lv.60 의 최종 강도는 그대로 유지
+     2) 표시 희귀도를 뽑기 등급(하/중/상)과 일치시킴: 하급=일반, 중급=희귀, 상급=슈퍼희귀(전설은 전설 유지) */
+  (function normalize() {
+    const MAXL = PTD.CFG.MAX_LV;
+    Object.keys(SP).forEach(function (id) {
+      const s = SP[id], ob = s.lvBase || 1; if (ob <= 1 || s._norm) return; s._norm = true;
+      const f = (MAXL - ob) / (MAXL - 1);
+      ['atk', 'spd', 'range'].forEach(function (k) { if (s.gr && typeof s.gr[k] === 'number') s.gr[k] *= f; });
+      if (s.up) s.up = [s.up[0], Math.pow(s.up[1], f)];
+      s.lvBase = 1;
+    });
+    Object.keys(SP).forEach(function (id) {
+      const s = SP[id]; if (!s.gacha || s.baseRarity != null) return;
+      const gr = Game.gradeOf(id); s.baseRarity = s.rarity;
+      s.rarity = gr === 0 ? 0 : gr === 1 ? 1 : (s.baseRarity >= 3 ? 3 : 2);
+    });
+  })();
 })(typeof window !== 'undefined' ? window : globalThis);
