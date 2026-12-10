@@ -259,3 +259,8 @@ textarea { width: 100%; font: 11px/1.3 monospace; border: 3px solid var(--ink); 
 .stage.inf { border-left: 6px solid #b070e8; }
 .quests { padding: 8px 10px; margin-bottom: 8px; } .quests h3 { margin: 0 0 6px; } .qrow { padding: 6px 0; border-top: 2px dashed rgba(0,0,0,.18); } .qrow.got { opacity: .55; }
 .qdesc { font-size: 13px; margin-bottom: 2px; } .qfoot { display: flex; align-items: center; gap: 8px; font-size: 12px; } .qrew { flex: 1; } .qrow.bonus { background: rgba(240,180,41,.15); padding: 6px; }
+.acct { position: fixed; inset: 0; z-index: 9000; background: #1a2a4a url() center; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto; }
+.acctbox { width: min(360px, 100%); padding: 14px; text-align: center; } .acctbox .logo { margin-bottom: 8px; } .acctbox label { display: block; text-align: left; font-size: 13px; margin: 8px 0; }
+.acctbox input[type=text], .acctbox input[type=password], .acctbox input:not([type]), .acctform input { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 3px solid #000; background: #fff; margin-top: 4px; }
+.acctbox label.chk { display: flex; gap: 6px; align-items: center; } .acctbox label.chk input { width: auto; margin: 0; } .acctlist { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; max-height: 40vh; overflow: auto; } .acctbox .err { color: #c02020; font-size: 12px; margin: 4px 0; }
+.acctbar { display: flex; gap: 8px; align-items: center; justify-content: center; margin-bottom: 6px; } .acctchip { background: rgba(255,255,255,.9); border: 3px solid #000; padding: 2px 8px; font-size: 13px; }
