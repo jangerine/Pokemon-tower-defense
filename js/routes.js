@@ -65,3 +65,36 @@
   };
   PTD.stagesOf = function (region) { return PTD.STAGE_ORDER.filter(function (s) { return s.region === region; }); };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* ============================================================
+   무한모드 - 끝없이 이어지는 웨이브. 도달한 웨이브에 따라 보석·이상한사탕 보상
+   ============================================================ */
+(function (g) {
+  'use strict';
+  const PTD = g.PTD, EN = PTD.ENEMIES;
+  const byHp = function (kind) { return Object.keys(EN).filter(function (k) { return EN[k].kind === kind; }).sort(function (a, b) { return EN[a].hp - EN[b].hp; }); };
+  let pools = null, bosses = null;
+  function init() {
+    if (pools) return;
+    pools = { n: byHp('normal'), f: byHp('fast'), t: byHp('tank') };
+    bosses = PTD.STAGES.map(function (s) { return s.boss; }).filter(function (b) { return EN[b]; }).sort(function (a, b) { return EN[a].hp - EN[b].hp; });
+  }
+  PTD.INF_ID = 900;
+  PTD.INFINITE = {
+    id: 900, infinite: true, region: 'kanto', name: '무한의 탑', gym: '', leader: '', ace: '???', league: false, theme: 'league',
+    waves: 9999, lives: 20, coins: 420, hpScale: 1, pool: { n: ['rattata'], f: ['pidgey'], t: ['geodude'] }, boss: 'boss_onix',
+    path: [[-1, 4], [3, 4], [3, 1], [8, 1], [8, 7], [12, 7], [12, 3], [14, 3]], reward: { coins: 0, gems: 0, tickets: 0 }, repeat: { coins: 0, tickets: 0 }
+  };
+  PTD.genInfWave = function (w) {
+    init(); const k = w - 1, out = { w: w, groups: [], hpMul: 1 + 0.25 * k + 0.02 * k * k, boss: false };
+    const lvl = Math.floor(k / 6), pick = function (arr, i) { const m = Math.min(arr.length, lvl + 3); return arr[(i + lvl) % m]; };
+    const base = 6 + Math.floor(w * 1.2);
+    out.groups.push({ e: pick(pools.n, w), n: Math.min(45, Math.ceil(base * 0.7)), gap: Math.max(0.35, 0.9 - w * 0.01), delay: 0 });
+    if (w >= 2 && w % 2 === 0 && pools.f.length) out.groups.push({ e: pick(pools.f, w >> 1), n: Math.min(30, Math.ceil(base * 0.5)), gap: 0.5, delay: 2 });
+    if (((w >= 3 && w % 3 === 0) || (w >= 6 && w % 2 === 1)) && pools.t.length) out.groups.push({ e: pick(pools.t, w), n: Math.min(14, Math.max(2, Math.floor(w / 2.5))), gap: 1.6, delay: 3 });
+    if (w % 10 === 0) { out.boss = true; out.bossMul = 0.6 + 0.06 * (w / 10); out.groups.push({ e: bosses[Math.min(bosses.length - 1, w / 10 - 1)], n: 1, gap: 0, delay: 6 }); }
+    return out;
+  };
+  const prevRoute = PTD.routeById;
+  PTD.routeById = function (id) { return id === 900 ? PTD.INFINITE : prevRoute(id); };
+})(typeof window !== 'undefined' ? window : globalThis);
